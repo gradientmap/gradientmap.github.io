@@ -1,8 +1,8 @@
 /** Canvas ratio: 1:1, 4:5, 9:16, 16:9, 3:2 or a custom ratio. Changes go through the store, so they can be undone. */
-import { useId, useState } from 'react';
+import { useEffect, useId, useRef, useState } from 'react';
 import type { Ratio } from '../../core/design.ts';
 import { useDesign, useEditor } from '../editor.tsx';
-import { ChevronDownIcon } from '../icons.tsx';
+import { ChevronDownIcon, ChevronRightIcon } from '../icons.tsx';
 import { Popover } from '../Popover.tsx';
 
 export const RATIO_PRESETS: readonly Ratio[] = [
@@ -109,25 +109,102 @@ export function RatioPicker({ compact }: { compact: boolean }) {
     );
   }
 
+  return <DesktopRatioPicker ratio={ratio} preset={preset} />;
+}
+
+/** How long the expanded ratio list stays after the pointer leaves it. */
+export const RATIO_COLLAPSE_MS = 2500;
+
+/**
+ * Desktop: a small chip showing the current ratio. Clicking it slides the choices out to the right, over
+ * the top bar; they fold away a few seconds after the pointer leaves, when focus moves elsewhere, or on Escape.
+ */
+function DesktopRatioPicker({ ratio, preset }: { ratio: Ratio; preset: Ratio | undefined }) {
+  const { store } = useEditor();
+  const [open, setOpen] = useState(false);
+  const rootRef = useRef<HTMLDivElement>(null);
+  const chipRef = useRef<HTMLButtonElement>(null);
+  const timer = useRef<ReturnType<typeof setTimeout> | undefined>(undefined);
+  const name = useId();
+  const trayId = useId();
+
+  const cancel = () => clearTimeout(timer.current);
+  useEffect(() => cancel, []);
+
+  useEffect(() => {
+    if (!open) return;
+    const onPointer = (e: PointerEvent) => {
+      const target = e.target as Node;
+      // The custom ratio form opens in a popover inside the root, so it counts as inside.
+      if (!rootRef.current?.contains(target)) close(false);
+    };
+    document.addEventListener('pointerdown', onPointer);
+    return () => document.removeEventListener('pointerdown', onPointer);
+  }, [open]);
+
+  const close = (focusChip: boolean) => {
+    cancel();
+    setOpen(false);
+    if (focusChip) chipRef.current?.focus();
+  };
+
+  const schedule = () => {
+    cancel();
+    timer.current = setTimeout(() => {
+      const root = rootRef.current;
+      // Keep it open while the custom ratio form is showing.
+      if (root?.querySelector('.pd-ratio-tray [aria-expanded="true"]')) return schedule();
+      close(!!root?.contains(document.activeElement));
+    }, RATIO_COLLAPSE_MS);
+  };
+
   return (
-    <div className="pd-ratio">
-      <div className="pd-segmented">
-        <div className="pd-seg-group" role="radiogroup" aria-label="Canvas ratio">
-          {RATIO_PRESETS.map((r) => (
-            <label key={ratioLabel(r)} className="pd-seg">
-              <input className="visually-hidden" type="radio" name={name} checked={preset === r} onChange={() => store.getState().setRatio(r)} />
-              <span>{ratioLabel(r)}</span>
-            </label>
-          ))}
+    <div
+      ref={rootRef}
+      className={`pd-ratio${open ? ' is-open' : ''}`}
+      onPointerEnter={cancel}
+      onPointerLeave={() => open && schedule()}
+      onBlur={(e) => {
+        // Tabbing away folds it. Clicks are handled by the outside-click listener, because clicking a
+        // label briefly moves focus to nothing (relatedTarget null) before the radio is chosen.
+        const next = e.relatedTarget as Node | null;
+        if (open && next && !rootRef.current?.contains(next)) close(false);
+      }}
+      onKeyDown={(e) => {
+        if (e.key === 'Escape' && open && !(e.target as HTMLElement).closest('.pd-popover')) close(true);
+      }}
+    >
+      <button
+        ref={chipRef}
+        type="button"
+        className="pd-chip pd-ratio-chip"
+        aria-expanded={open}
+        aria-controls={trayId}
+        aria-label={`Canvas ratio ${ratioLabel(ratio)}. ${open ? 'Hide' : 'Show'} ratio choices`}
+        onClick={() => (open ? close(false) : setOpen(true))}
+      >
+        {ratioLabel(ratio)}
+        <ChevronRightIcon size={14} />
+      </button>
+      <div id={trayId} className="pd-ratio-tray" hidden={!open}>
+        <div className="pd-segmented">
+          <div className="pd-seg-group" role="radiogroup" aria-label="Canvas ratio">
+            {RATIO_PRESETS.map((r) => (
+              <label key={ratioLabel(r)} className="pd-seg">
+                <input className="visually-hidden" type="radio" name={name} checked={preset === r} onChange={() => store.getState().setRatio(r)} />
+                <span>{ratioLabel(r)}</span>
+              </label>
+            ))}
+          </div>
+          <Popover
+            title="Custom ratio"
+            buttonClassName={`pd-seg pd-seg-button${preset ? '' : ' is-selected'}`}
+            buttonLabel={preset ? 'Custom ratio' : `Custom ratio, now ${ratioLabel(ratio)}`}
+            button={preset ? 'Custom' : ratioLabel(ratio)}
+          >
+            {(done) => <CustomRatioForm current={ratio} onDone={done} />}
+          </Popover>
         </div>
-        <Popover
-          title="Custom ratio"
-          buttonClassName={`pd-seg pd-seg-button${preset ? '' : ' is-selected'}`}
-          buttonLabel={preset ? 'Custom ratio' : `Custom ratio, now ${ratioLabel(ratio)}`}
-          button={preset ? 'Custom' : ratioLabel(ratio)}
-        >
-          {(close) => <CustomRatioForm current={ratio} onDone={close} />}
-        </Popover>
       </div>
     </div>
   );

@@ -815,8 +815,8 @@
 
 .pd-topbar {
   flex: none;
-  display: flex;
-  flex-wrap: wrap;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr);
   align-items: center;
   gap: 8px 16px;
   min-height: 56px;
@@ -855,14 +855,242 @@
   font-weight: 600;
 }
 
-.pd-ratio {
-  margin: 0 auto;
+.pd-topbar-start {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  min-width: 0;
 }
 
 .pd-topbar-end {
   display: flex;
   align-items: center;
+  justify-content: flex-end;
   gap: 8px;
+}
+
+@media (max-width: 959px) {
+  .pd-topbar:not(.pd-topbar--compact) .pd-brand-home,
+  .pd-topbar:not(.pd-topbar--compact) .pd-brand-home + span {
+    display: none;
+  }
+}
+
+/* Ratio: a chip with the current ratio; the choices slide out to its right, over the top bar. */
+.pd-ratio {
+  position: relative;
+  display: flex;
+  align-items: center;
+}
+
+.pd-ratio-chip {
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+  gap: 4px;
+  padding-right: 8px;
+}
+
+.pd-ratio-chip svg {
+  color: var(--text-quiet);
+  transition: transform 0.15s;
+}
+
+.pd-ratio.is-open .pd-ratio-chip svg {
+  transform: rotate(180deg);
+}
+
+.pd-ratio-tray {
+  position: absolute;
+  left: calc(100% + 6px);
+  top: 50%;
+  z-index: 25;
+  padding: 4px;
+  border: 1px solid var(--border);
+  border-radius: 13px;
+  background: var(--panel);
+  box-shadow: 0 8px 24px rgb(0 0 0 / 0.18);
+  transform: translateY(-50%);
+  animation: pd-tray-in 0.16s ease-out;
+}
+
+.pd-ratio-tray .pd-segmented {
+  flex-wrap: nowrap;
+}
+
+@keyframes pd-tray-in {
+  from {
+    opacity: 0;
+    transform: translate(-8px, -50%);
+  }
+}
+
+/* Shuffle tools in the centre of the top bar. */
+.pd-shuffle-tools {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.pd-icon-btn--strong {
+  background: var(--accent-soft);
+  border-color: transparent;
+}
+
+.pd-icon-btn--strong:hover {
+  background: var(--accent-soft);
+  filter: brightness(0.96);
+}
+
+/* Tooltips: shown after a short pause on hover, at once on keyboard focus. Escape hides them. */
+.pd-tip-wrap {
+  position: relative;
+  display: inline-flex;
+}
+
+.pd-tip {
+  position: absolute;
+  top: calc(100% + 8px);
+  left: 50%;
+  z-index: 40;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  width: max-content;
+  max-width: 240px;
+  padding: 8px 10px;
+  border-radius: 8px;
+  background: var(--text);
+  color: var(--bg);
+  font-size: 12px;
+  font-weight: 400;
+  line-height: 1.4;
+  text-align: left;
+  box-shadow: 0 8px 24px rgb(0 0 0 / 0.25);
+  transform: translateX(-50%);
+  opacity: 0;
+  visibility: hidden;
+  pointer-events: none;
+  transition:
+    opacity 0.12s,
+    visibility 0s linear 0.12s;
+}
+
+/* An invisible bridge so the pointer can move from the button onto the tooltip. */
+.pd-tip::before {
+  content: '';
+  position: absolute;
+  left: 0;
+  right: 0;
+  top: -8px;
+  height: 8px;
+}
+
+.pd-tip--above {
+  top: auto;
+  bottom: calc(100% + 8px);
+}
+
+.pd-topbar-end .pd-tip {
+  left: auto;
+  right: 0;
+  transform: none;
+}
+
+.pd-tip-title {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  font-weight: 600;
+}
+
+.pd-tip .pd-kbd {
+  border-color: transparent;
+}
+
+@media (hover: hover) {
+  .pd-tip-wrap:hover .pd-tip {
+    opacity: 1;
+    visibility: visible;
+    pointer-events: auto;
+    transition-delay: 0.4s, 0.4s;
+  }
+}
+
+.pd-tip-wrap:has(:focus-visible) .pd-tip {
+  opacity: 1;
+  visibility: visible;
+  transition-delay: 0s;
+}
+
+.pd-tip-wrap.is-dismissed .pd-tip {
+  opacity: 0;
+  visibility: hidden;
+}
+
+/* Floating tool windows (Shuffle). */
+.pd-float {
+  position: fixed;
+  z-index: 35;
+  width: 280px;
+  max-width: calc(100vw - 16px);
+  border: 1px solid var(--border);
+  border-radius: 12px;
+  background: var(--panel);
+  color: var(--text);
+  box-shadow: 0 16px 40px rgb(0 0 0 / 0.28);
+  font-size: 13px;
+}
+
+.pd-float-head {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 6px 6px 6px 10px;
+  border-bottom: 1px solid var(--border);
+  cursor: grab;
+  touch-action: none;
+  user-select: none;
+}
+
+.pd-float-head:active {
+  cursor: grabbing;
+}
+
+.pd-float-grip {
+  width: 10px;
+  height: 14px;
+  background: radial-gradient(circle, var(--text-quiet) 1.2px, transparent 1.6px) 0 0 / 5px 5px;
+}
+
+.pd-float-title {
+  flex: 1;
+  margin: 0;
+  font-size: 13px;
+  font-weight: 600;
+}
+
+.pd-float-body {
+  padding: 14px;
+}
+
+.pd-float-stack {
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+}
+
+.pd-float-stack p {
+  margin: 0;
+}
+
+.pd-strength {
+  display: flex;
+  width: 100%;
+}
+
+.pd-strength .pd-slider {
+  flex: 1;
 }
 
 .pd-editor-body {
@@ -938,8 +1166,7 @@
   text-align: center;
 }
 
-.pd-history,
-.pd-shuffle-row {
+.pd-history {
   display: flex;
   flex-wrap: wrap;
   align-items: center;
@@ -958,14 +1185,6 @@
   height: 30px;
   border-radius: 4px;
   border: 1px dashed var(--border-strong);
-}
-
-.pd-shuffle-row {
-  padding-bottom: 14px;
-}
-
-.pd-shuffle-row .pd-btn {
-  background: var(--panel);
 }
 
 .pd-dock {
@@ -1050,6 +1269,7 @@
 }
 
 .pd-topbar--compact {
+  display: flex;
   flex-wrap: nowrap;
   gap: 8px;
   padding: 6px 12px;
@@ -1227,4 +1447,13 @@
   margin: 0 0 8px;
   max-width: 460px;
   color: var(--text-quiet);
+}
+
+/* A button's tooltip stays hidden while the window or menu it opened is showing. */
+.pd-tip-wrap:has([aria-expanded='true']) .pd-tip {
+  display: none;
+}
+
+.pd-float:focus {
+  outline: none;
 }

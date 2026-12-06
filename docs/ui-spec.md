@@ -35,12 +35,11 @@ The approved mockups are in `docs/ui-draft/`. They are HTML files with inline st
 ## Desktop editor layout
 
 ```
-Top bar:     Procedural Designs / Sunset   [ratio picker]   undo redo  [quality badge] [Export]
+Top bar:     Procedural Designs / Sunset [9:16 ›]   [shuffle] [variations] [shuffle options]   undo redo theme [quality badge] [Export]
 Left panel:  Types | Library tabs. Type tiles with live mini previews, presets for the selected type.
 Centre:      canvas on a neutral stage with draggable colour points
              caption: final size and ratio, hint "click empty space to add a point"
              history strip (thumbnails, star, Compare with starred)
-             shuffle row (Shuffle button, scope menu, Nudge–Wild slider, 9 variations, "or press Space")
 Bottom dock: Colours. Point colours for direct-colour types, gradient map bar for Blobs and Flow.
              New palette, From image, eyedropper, Saved palettes.
 Right panel: inspector showing only what applies now:
@@ -48,6 +47,9 @@ Right panel: inspector showing only what applies now:
              Each section has its own shuffle and reset buttons. Advanced settings behind "More settings".
 ```
 
+- The ratio picker starts folded as a chip showing the current ratio. Clicking it slides the choices out to the right, over the top bar; they fold away about 2.5 seconds after the pointer leaves, when focus moves elsewhere, or on Escape.
+- Shuffle lives in the centre of the top bar as icon buttons: Shuffle, 9 variations, Shuffle options. Icon-only buttons explain themselves in a tooltip on hover or keyboard focus (name, short description, shortcut).
+- Tools that need more room open as floating windows, like Photoshop panels: draggable by the title bar, closed with × or Escape, never blocking the editor. Shuffle options is the first (what to shuffle, Nudge–Wild); step 1.5 adds its deeper controls there.
 - In phase 2 the bottom dock grows a timeline; leave room for it.
 - Export and Variations open as dialogs over the editor.
 - Panels collapse and stack at narrow widths; no horizontal scrolling of the page.

@@ -1,7 +1,7 @@
 /**
  * The editor layout shells from docs/ui-spec.md. Tools fill the slots; the shell places them.
  *
- * Desktop: top bar; left panel | canvas, history strip, shuffle row and bottom dock | right inspector.
+ * Desktop: top bar (with the shuffle tools); left panel | canvas, history strip and bottom dock | right inspector.
  * Phone: top bar; canvas; Shuffle, Variations, Undo, Redo; bottom sheet with tabs.
  * The phone layout is chosen by width (see PHONE_QUERY), never by quality level.
  */
@@ -10,7 +10,7 @@ import { PHONE_QUERY, useEditorShortcuts, useMediaQuery } from '../hooks.ts';
 import type { QualityState } from '../quality.ts';
 import { Tabs, type TabItem } from '../Tabs.tsx';
 import { Toaster } from '../toast.tsx';
-import { HistoryStrip, PhoneActions, ShuffleRow } from './ShuffleRow.tsx';
+import { HistoryStrip, PhoneActions } from './Shuffle.tsx';
 import { TopBar, type ToolInfo } from './TopBar.tsx';
 
 export interface EditorSlots {
@@ -40,7 +40,6 @@ function DesktopLayout(slots: EditorSlots) {
         <main className="pd-main">
           {slots.canvas}
           <HistoryStrip />
-          <ShuffleRow />
           <div className="pd-dock">{slots.dock}</div>
         </main>
         <aside className="pd-panel pd-panel--right" aria-label="Settings">

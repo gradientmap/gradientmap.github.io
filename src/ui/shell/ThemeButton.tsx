@@ -1,5 +1,6 @@
 /** Top-bar button that cycles the theme: Auto (follow the system) → Light → Dark. */
 import { AutoThemeIcon, MoonIcon, SunIcon } from '../icons.tsx';
+import { TipButton } from '../Tooltip.tsx';
 import { nextTheme, setTheme, THEME_CHOICES, useTheme, type ThemeChoice } from '../theme.ts';
 
 const labelOf = (choice: ThemeChoice) => THEME_CHOICES.find((c) => c.value === choice)!.label;
@@ -9,15 +10,14 @@ export function ThemeButton() {
   const next = nextTheme(theme);
   const name = theme === 'auto' ? 'Auto (follows your system)' : labelOf(theme);
   return (
-    <button
-      type="button"
+    <TipButton
       className="pd-icon-btn"
-      aria-label={`Theme: ${name}. Switch to ${labelOf(next).toLowerCase()}`}
-      title={`Theme: ${name}`}
+      label={`Theme: ${name}`}
+      hint={`Click to switch to ${labelOf(next).toLowerCase()}${next === 'auto' ? ' (follows your system)' : ''}.`}
       onClick={() => setTheme(next)}
     >
       {theme === 'auto' ? <AutoThemeIcon /> : theme === 'light' ? <SunIcon /> : <MoonIcon />}
-    </button>
+    </TipButton>
   );
 }
 

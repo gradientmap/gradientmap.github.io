@@ -140,8 +140,10 @@ Shared by every tool. Controls are built from the settings definition, so a tool
 | `controls/SettingRow.tsx` | One row per setting: slider with exact value box (number), switch (toggle), buttons or dropdown (choice), swatch and hex box (colour), plus reset and lock. A drag, a held arrow key or one colour-picker session is one undo step. |
 | `controls/SectionPanel.tsx` | A whole section: title with shuffle, lock-all and reset buttons, then its rows. A toggle that other settings depend on becomes a card (Grain with its amount and size). Settings marked `advanced: true` wait behind "More settings". |
 | `shell/EditorLayout.tsx` | The desktop and phone shells. Tools fill the slots: canvas, left panel, dock, inspector, phone tabs. |
-| `shell/TopBar.tsx`, `RatioPicker.tsx`, `QualityBadge.tsx`, `ThemeButton.tsx` | Top bar parts. Ratio changes are undoable; the quality badge shows Full or Simple, lets you override it and re-runs the speed test (on phones it also holds the theme choice). |
-| `shell/ShuffleRow.tsx` | Shuffle row (scope menu, nudge–wild strength), phone action row, history strip placeholder. |
+| `shell/TopBar.tsx`, `RatioPicker.tsx`, `QualityBadge.tsx`, `ThemeButton.tsx`, `UndoRedo.tsx` | Top bar parts. The ratio chip unfolds on click and folds 2.5 s after the pointer leaves; ratio changes are undoable; the quality badge shows Full or Simple, lets you override it and re-runs the speed test (on phones it also holds the theme choice). |
+| `shell/Shuffle.tsx` | Shuffle icon buttons for the top bar and the floating Shuffle window (scope, nudge–wild strength), phone action row, history strip placeholder. |
+| `Tooltip.tsx` | `TipButton`: icon button with a tooltip (name, description, shortcut) on hover or keyboard focus; Escape hides it. |
+| `FloatingPanel.tsx` | Floating tool windows: drag by the title bar, close with × or Escape, position kept while the page is open. |
 | `shell/CanvasStage.tsx` | Fits the canvas to the space in the design's ratio and draws the preview with the shared renderer. |
 | `hooks.ts` | Ctrl+Z / Ctrl+Shift+Z (or Ctrl+Y) and Space to shuffle; text fields keep their own. |
 | `toast.tsx` | Short messages such as "Undone: Warp", read out by screen readers. `comingLater()` is used by placeholder buttons. |

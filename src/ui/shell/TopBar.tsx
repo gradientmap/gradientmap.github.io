@@ -1,12 +1,16 @@
-/** The editor's top bar: tool name, ratio picker, undo and redo, theme, quality badge and Export. */
+/**
+ * The editor's top bar. Desktop: tool name and ratio chip | shuffle tools in the centre | undo, redo,
+ * theme, quality and Export. Phone: tool name, ratio chip, quality and Export.
+ */
 import type { ReactNode } from 'react';
-import { useDesign } from '../editor.tsx';
-import { useUndoRedo } from '../hooks.ts';
-import { RedoIcon, UndoIcon } from '../icons.tsx';
 import type { QualityState } from '../quality.ts';
 import { QualityBadge } from './QualityBadge.tsx';
 import { RatioPicker } from './RatioPicker.tsx';
+import { ShuffleTools } from './Shuffle.tsx';
 import { ThemeButton } from './ThemeButton.tsx';
+import { UndoRedoButtons } from './UndoRedo.tsx';
+
+export { UndoRedoButtons };
 
 export interface ToolInfo {
   readonly name: string;
@@ -17,39 +21,6 @@ export interface ToolInfo {
 export function ToolLogo({ spectrum }: { spectrum: readonly string[] }) {
   const stops = spectrum.map((c, i) => `${c} ${Math.round((i / Math.max(1, spectrum.length - 1)) * 100)}%`).join(', ');
   return <span className="pd-logo" aria-hidden="true" style={{ background: `linear-gradient(135deg, ${stops})` }} />;
-}
-
-export function UndoRedoButtons({ size = 16 }: { size?: number }) {
-  const canUndo = useDesign((s) => s.past.length > 0);
-  const canRedo = useDesign((s) => s.future.length > 0);
-  const nextUndo = useDesign((s) => s.past.at(-1)?.label);
-  const nextRedo = useDesign((s) => s.future[0]?.label);
-  const { undo, redo } = useUndoRedo();
-  // aria-disabled instead of disabled keeps keyboard focus on the button when history runs out.
-  return (
-    <>
-      <button
-        type="button"
-        className="pd-icon-btn"
-        aria-label="Undo"
-        aria-disabled={!canUndo}
-        title={canUndo ? `Undo ${nextUndo} (Ctrl+Z)` : 'Nothing to undo'}
-        onClick={undo}
-      >
-        <UndoIcon size={size} />
-      </button>
-      <button
-        type="button"
-        className="pd-icon-btn"
-        aria-label="Redo"
-        aria-disabled={!canRedo}
-        title={canRedo ? `Redo ${nextRedo} (Ctrl+Shift+Z)` : 'Nothing to redo'}
-        onClick={redo}
-      >
-        <RedoIcon size={size} />
-      </button>
-    </>
-  );
 }
 
 export function TopBar({
@@ -69,21 +40,24 @@ export function TopBar({
 }) {
   return (
     <header className={`pd-topbar${compact ? ' pd-topbar--compact' : ''}`}>
-      <div className="pd-brand">
-        <ToolLogo spectrum={tool.spectrum} />
-        {!compact && (
-          <>
-            <a href="/" className="pd-quiet pd-brand-home">
-              Procedural Designs
-            </a>
-            <span aria-hidden="true" className="pd-quiet">
-              /
-            </span>
-          </>
-        )}
-        <h1 className="pd-brand-tool">{tool.name}</h1>
+      <div className="pd-topbar-start">
+        <div className="pd-brand">
+          <ToolLogo spectrum={tool.spectrum} />
+          {!compact && (
+            <>
+              <a href="/" className="pd-quiet pd-brand-home">
+                Procedural Designs
+              </a>
+              <span aria-hidden="true" className="pd-quiet">
+                /
+              </span>
+            </>
+          )}
+          <h1 className="pd-brand-tool">{tool.name}</h1>
+        </div>
+        <RatioPicker compact={compact} />
       </div>
-      <RatioPicker compact={compact} />
+      {!compact && <ShuffleTools />}
       <div className="pd-topbar-end">
         {!compact && <UndoRedoButtons />}
         {!compact && <ThemeButton />}

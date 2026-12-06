@@ -113,3 +113,4 @@ Each numbered item is roughly one session. Show a working result after each.
 - 2026-12-05 Licence: PolyForm Shield 1.0.0 for code; exports belong to users.
 - 2026-12-06 Interface drafts approved (`docs/ui-draft/`). Shuffle row sits under the history strip.
 - 2026-12-06 Interface kit (0.4): the editor shell replaces the engine demo on `/sunset/`; per-setting reset and lock show on hover or focus on computers and always on touch; the theme button cycles Auto, Light, Dark; settings can be marked `advanced` for "More settings".
+- 2026-12-06 Top bar redesign (owner): ratio picker folds into a chip that unfolds on click and folds again after the pointer leaves; shuffle moves from under the canvas to the top bar centre as icon buttons with hover descriptions; deeper tool controls open in floating, draggable windows (Shuffle options first). Replaces the earlier "shuffle row under the history strip".
