@@ -69,7 +69,7 @@ The prism is a quality of light, not a picture: do not draw a central triangle w
 - Near-black background (`#050506`) with fine film grain and a faint cool haze in the top-left corner.
 - Small spaced capitals "PROCEDURAL DESIGNS", "by gradientmap", a light headline and one short paragraph. Draft copy (owner may change): headline "Light, split into tools for design."; paragraph "Free generators for gradients, textures and motion. Shape them, shuffle them, export them, and drop them straight into your designs."
 - **Glass cards**, one per tool: frosted, slightly see-through white, thin bright edge, soft highlight along the top edge. Each shows three dots in the tool's colours, the name and a subtitle.
-- **Hover or keyboard focus:** the edge brightens, the full description fades in, and a fan of the tool's own spectrum spills out from behind the glass, soft and grainy. **The cursor is the light source:** the fan points away from the cursor position over the card.
+- **Hover or keyboard focus:** the edge brightens and the full description fades in. **The cursor is a white light** on the glass, and the edge near it turns white. On the far side of the card, away from the cursor, the tool's own spectrum appears only on the thin edge, with a slight shine of the same colours just inside it. Nothing spills outside the card. With keyboard focus the light sits near the top-left corner.
 - On touch screens descriptions are always visible and a tap triggers the light. With reduced motion on, no animation.
 - Cards come from `src/tools/registry.ts`:
 

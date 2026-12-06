@@ -1,6 +1,6 @@
-import { useEffect, useRef, useState, useSyncExternalStore, type CSSProperties, type PointerEvent } from 'react';
+import { useEffect, useMemo, useRef, useState, useSyncExternalStore, type CSSProperties, type PointerEvent } from 'react';
 import { TOOLS, cardDots, type ToolEntry } from '../tools/registry.ts';
-import { DEFAULT_ANGLE, drawFan, fanAngle, grainTileUrl, lightScale, nearestAngle, GRAIN_TILE } from './light.ts';
+import { angleFromPoint, DEFAULT_POINT, grainTileUrl, lightScale, nearestAngle, spectrumArc, GRAIN_TILE } from './light.ts';
 
 /** The Procedural Designs homepage in the "prism" style (docs/ui-spec.md, "Homepage"). */
 export function Home() {
@@ -23,10 +23,10 @@ export function Home() {
         </div>
 
         <ul className="home-tools" aria-label="Tools">
-          {TOOLS.map((tool, index) => (
+          {TOOLS.map((tool) => (
             <li key={tool.id} className="home-tool">
               {tool.status === 'live' && tool.path ? (
-                <LiveCard tool={tool} path={tool.path} seed={index + 1} reducedMotion={reducedMotion} />
+                <LiveCard tool={tool} path={tool.path} reducedMotion={reducedMotion} />
               ) : (
                 <LaterCard tool={tool} />
               )}
@@ -84,28 +84,23 @@ function Grain() {
 /** How long the light stays after a tap that did not open the tool (a long press, say). */
 const TAP_LIGHT_MS = 900;
 
-function LiveCard({
-  tool,
-  path,
-  seed,
-  reducedMotion,
-}: {
-  tool: ToolEntry;
-  path: string;
-  seed: number;
-  reducedMotion: boolean;
-}) {
-  const fanRef = useRef<HTMLCanvasElement>(null);
+/** Card size used to aim the light before a card has been measured (matches home.css). */
+const NOMINAL_CARD = { width: 340, height: 220 };
+
+const DEFAULT_ANGLE = angleFromPoint(DEFAULT_POINT.x, DEFAULT_POINT.y, NOMINAL_CARD.width, NOMINAL_CARD.height);
+
+/**
+ * A live tool. The cursor is a white light on the glass; on the far side the tool's spectrum shows on
+ * the card's thin edge, with a faint shine just inside it.
+ */
+function LiveCard({ tool, path, reducedMotion }: { tool: ToolEntry; path: string; reducedMotion: boolean }) {
   const tapTimer = useRef<number | undefined>(undefined);
   const [hovered, setHovered] = useState(false);
   const [focused, setFocused] = useState(false);
   const [tapped, setTapped] = useState(false);
-  const [angle, setAngle] = useState(DEFAULT_ANGLE);
+  const [light, setLight] = useState({ x: DEFAULT_POINT.x, y: DEFAULT_POINT.y, angle: DEFAULT_ANGLE });
   const lit = hovered || focused || tapped;
-
-  useEffect(() => {
-    if (fanRef.current) drawFan(fanRef.current, tool.spectrum, seed);
-  }, [tool.spectrum, seed]);
+  const arc = useMemo(() => spectrumArc(tool.spectrum), [tool.spectrum]);
 
   useEffect(() => {
     // Coming back with the Back button can restore the page as it was left: start dark again.
@@ -120,68 +115,76 @@ function LiveCard({
     };
   }, []);
 
-  /** The cursor is the light source: point the fan away from it. */
+  /** Moves the white light to the pointer; the colour goes to the opposite edge. */
   const aim = (event: PointerEvent<HTMLAnchorElement>) => {
     if (reducedMotion) return;
     const box = event.currentTarget.getBoundingClientRect();
-    const next = fanAngle(event.clientX - (box.left + box.width / 2), event.clientY - (box.top + box.height / 2));
-    setAngle((previous) => nearestAngle(previous, next));
+    const x = (event.clientX - box.left) / box.width;
+    const y = (event.clientY - box.top) / box.height;
+    const next = angleFromPoint(x, y, box.width, box.height);
+    setLight((previous) => ({ x, y, angle: nearestAngle(previous.angle, next) }));
   };
 
   const isMouse = (event: PointerEvent) => event.pointerType === 'mouse';
 
   const names = { name: `${tool.id}-name`, sub: `${tool.id}-sub`, desc: `${tool.id}-desc` };
-  const fanStyle = { '--fan-angle': `${reducedMotion ? DEFAULT_ANGLE : angle}deg` } as CSSProperties;
+  const shown = reducedMotion ? { ...DEFAULT_POINT, angle: DEFAULT_ANGLE } : light;
+  const lightStyle = {
+    '--light-x': `${shown.x * 100}%`,
+    '--light-y': `${shown.y * 100}%`,
+    '--light-angle': `${shown.angle}deg`,
+    '--spectrum-arc': arc,
+  } as CSSProperties;
 
   return (
-    <div className={`tool-card-wrap${lit ? ' is-lit' : ''}`}>
-      <canvas ref={fanRef} className="tool-fan" style={fanStyle} aria-hidden="true" />
-      <a
-        className="tool-card"
-        href={path}
-        aria-labelledby={names.name}
-        aria-describedby={`${names.sub} ${names.desc}`}
-        onPointerEnter={(e) => {
-          if (!isMouse(e)) return;
-          aim(e);
-          setHovered(true);
-        }}
-        onPointerMove={(e) => {
-          if (isMouse(e)) aim(e);
-        }}
-        onPointerLeave={(e) => {
-          if (isMouse(e)) setHovered(false);
-        }}
-        onPointerDown={(e) => {
-          if (isMouse(e)) return;
-          window.clearTimeout(tapTimer.current);
-          aim(e);
-          setTapped(true);
-        }}
-        onPointerUp={(e) => {
-          if (isMouse(e)) return;
-          window.clearTimeout(tapTimer.current);
-          tapTimer.current = window.setTimeout(() => setTapped(false), TAP_LIGHT_MS);
-        }}
-        onPointerCancel={() => setTapped(false)}
-        onFocus={(e) => setFocused(e.currentTarget.matches(':focus-visible'))}
-        onBlur={() => setFocused(false)}
-      >
-        <Dots colours={cardDots(tool)} />
-        <h2 className="tool-name" id={names.name}>
-          {tool.name}
-        </h2>
-        <span className="tool-sub" id={names.sub}>
-          {tool.subtitle}
-        </span>
-        <span className="tool-desc" id={names.desc}>
-          {tool.description}
-        </span>
-        <span className="tool-open">
-          Open {tool.name} <span aria-hidden="true">→</span>
-        </span>
-      </a>
-    </div>
+    <a
+      className={`tool-card is-glass${lit ? ' is-lit' : ''}`}
+      href={path}
+      style={lightStyle}
+      aria-labelledby={names.name}
+      aria-describedby={`${names.sub} ${names.desc}`}
+      onPointerEnter={(e) => {
+        if (!isMouse(e)) return;
+        aim(e);
+        setHovered(true);
+      }}
+      onPointerMove={(e) => {
+        if (isMouse(e)) aim(e);
+      }}
+      onPointerLeave={(e) => {
+        if (isMouse(e)) setHovered(false);
+      }}
+      onPointerDown={(e) => {
+        if (isMouse(e)) return;
+        window.clearTimeout(tapTimer.current);
+        aim(e);
+        setTapped(true);
+      }}
+      onPointerUp={(e) => {
+        if (isMouse(e)) return;
+        window.clearTimeout(tapTimer.current);
+        tapTimer.current = window.setTimeout(() => setTapped(false), TAP_LIGHT_MS);
+      }}
+      onPointerCancel={() => setTapped(false)}
+      onFocus={(e) => setFocused(e.currentTarget.matches(':focus-visible'))}
+      onBlur={() => setFocused(false)}
+    >
+      <span className="tool-shine" aria-hidden="true" />
+      <span className="tool-edge" aria-hidden="true" />
+      <Dots colours={cardDots(tool)} />
+      <h2 className="tool-name" id={names.name}>
+        {tool.name}
+      </h2>
+      <span className="tool-sub" id={names.sub}>
+        {tool.subtitle}
+      </span>
+      <span className="tool-desc" id={names.desc}>
+        {tool.description}
+      </span>
+      <span className="tool-open">
+        Open {tool.name} <span aria-hidden="true">→</span>
+      </span>
+    </a>
   );
 }
 
