@@ -34,7 +34,6 @@ The site is a multi-page Vite build. Each page has its own HTML file and entry s
 | `/` | `index.html` | `src/home/main.tsx` |
 | `/sunset/` | `sunset/index.html` | `src/tools/sunset/main.tsx` |
 | `/dev/engine.html` (dev server only) | `dev/engine.html` | `src/dev/engine.ts` |
-| `/dev/freeform.html` (dev server only, temporary) | `dev/freeform.html` | `src/tools/sunset/prototype/main.tsx` |
 
 A new tool gets a new folder with an `index.html`, an entry in `build.rollupOptions.input` in `vite.config.ts`, and its code in `src/tools/<tool>/`.
 
@@ -83,6 +82,7 @@ The parts every tool builds on. `src/core` and `src/ui` never import from `src/t
 | `storage.ts` | On-device storage in IndexedDB (database `procedural-designs`, keys start with the tool id). `memoryStorage` is the stand-in used by tests. |
 | `autosave.ts` | Saves the current design and locks shortly after each change and when the page is hidden; `restoreAutosave` brings it back on open. |
 | `library.ts` | Named designs, built-in presets (read-only), saved palettes, and backup export and import (merges by id, newer wins). |
+| `palette.ts` | Palette tools on OKLCH colours: blending two colours, harmonies (similar, opposite, triadic, random) around locked colours with a warm/cool, dark/light and muted/vivid mood, reordering dark to light, shifting hues, and the colours of a picture (k-means in OKLab with a fixed seed, so the same picture always gives the same colours). |
 | `shuffle.ts` | Basic shuffle: new values inside each setting's shuffle range, never touching locked settings; `amount` goes from a nudge to anywhere in the range. Step 1.5 builds the full shuffle on it. |
 
 ### Rendering engine (`src/core/render`)
@@ -137,7 +137,11 @@ Shared by every tool. Controls are built from the settings definition, so a tool
 | `base.css` | Inter and the theme colours from `docs/ui-spec.md`. Each colour is written once as `light-dark(light, dark)`; the theme picks one. A tool sets its own `--accent`, `--on-accent` and `--accent-soft` (Sunset's are in `src/tools/sunset/sunset.css`). |
 | `kit.css` | Styles for controls and the layout shells. Phone layout below 760 px wide; touch screens and the phone layout get 44 px buttons. |
 | `theme.ts` | Auto (follow the system), Light or Dark, remembered on this device (localStorage `procedural-designs:theme`) and set as `<html data-theme>`. Call `initTheme()` before the first render. |
-| `editor.tsx` | `EditorProvider` hands the tool's store and settings to every control; `useDesign` reads from the store. Also holds shuffle strength and scope. |
+| `editor.tsx` | `EditorProvider` hands the tool's store and settings to every control; `useDesign` reads from the store. Also holds shuffle strength and scope. A tool with its own design data (Sunset's palette and points) passes `data` hooks, so shuffle, lock-all and section reset include that data too. `useGesture` turns a drag into one undo step. |
+| `controls/ColorField.tsx` | Swatch with the browser's colour picker plus a hex box (Enter or leaving the box applies it). One picker session is one undo step. |
+| `controls/ValueSlider.tsx` | A plain slider for values that are not settings (a point's spread, shifting hues), with the same one-drag-one-step hooks. |
+| `canvas/PointLayer.tsx` | The on-canvas editor for colour points, laid over the preview. Drag to move (mouse, pen, touch), drag the ring's knob for spread, double-click or double-tap empty space to add, arrows to move (Shift for bigger steps), `[` `]` for spread, Delete to remove, Escape to let go. The ring uses the `cqmin` container unit, so it stays a circle at every ratio. Maths in `canvas/geometry.ts` (tested). |
+| `pick-colour.ts` | The eyedropper (shown only where the browser has one: desktop Chrome and Edge) and reading a picture the user opens, shrunk to 160 px on a hidden canvas. The picture never leaves the page and is never stored; only the colours taken from it are. |
 | `controls/SettingRow.tsx` | One row per setting: slider with exact value box (number), switch (toggle), buttons or dropdown (choice), swatch and hex box (colour), plus reset and lock. A drag, a held arrow key or one colour-picker session is one undo step. |
 | `controls/SectionPanel.tsx` | A whole section: title with shuffle, lock-all and reset buttons, then its rows. A toggle that other settings depend on becomes a card (Grain with its amount and size). Settings marked `advanced: true` wait behind "More settings". |
 | `shell/EditorLayout.tsx` | The desktop and phone shells. Tools fill the slots: canvas, left panel, dock, inspector, phone tabs. |
@@ -149,20 +153,33 @@ Shared by every tool. Controls are built from the settings definition, so a tool
 | `hooks.ts` | Ctrl+Z / Ctrl+Shift+Z (or Ctrl+Y) and Space to shuffle; text fields keep their own. |
 | `toast.tsx` | Short messages such as "Undone: Warp", read out by screen readers. `comingLater()` is used by placeholder buttons. |
 
-Placeholders for later steps (types, presets, library, history, variations, colour tools, adjustments) are real buttons that say which step brings them. Sunset currently uses a demo settings definition (`src/tools/sunset/demo.ts`, stored as tool `sunset-demo`) that drives the engine's test pattern; step 1.1 replaces it.
+Placeholders for later steps (other types, presets, library, history, variations, adjustments) are real buttons that say which step brings them.
 
 Accessibility rules the kit follows: real buttons, inputs and labels; icon buttons have names; text contrast at least 4.5:1 and control outlines (`--border-strong`) at least 3:1 in both themes; everything works by keyboard with a visible focus ring; per-setting reset and lock buttons appear on hover or keyboard focus on computers and are always shown on touch screens; a locked setting always shows its lock.
 
-## Sunset Freeform blending (`src/tools/sunset/freeform`)
+## Sunset (`src/tools/sunset`)
 
-Step 1.1 prototype. Three ways to blend colour points, each a direct-colour generator on the shared engine:
+| File | What it does |
+| --- | --- |
+| `design.ts` | Sunset's settings definition and design format (tool `sunset`, version 1). The design data is a palette (up to 8 colours, each with an id) and 2 to 8 points, each pointing at a palette colour, so several points can share one colour. Locks for single colours and points are stored as `colour:<id>` and `point:<id>`. `sunsetScene` turns a design into what the renderer draws. |
+| `edit.ts` | Every change to the palette and points as a pure function (add, remove, move, spread, recolour, apply a whole palette, section reset). A new point takes the colour the gradient already has at that spot. |
+| `shuffle.ts` | Shuffle for the palette (a random harmony, locked colours kept) and the points (new places and spreads, locked points kept), from nudge to wild. |
+| `context.tsx` | The selected point or colour, and the actions the panels call (each one undo step). |
+| `colours.tsx` | The colour dock: swatches, hex and picker, eyedropper, lock and remove, the palette generator window, From image, and saved palettes (in the library, on this device only). |
+| `panels.tsx` | Type picker, canvas with the point editor, the point inspector, and the shape and effects sections. |
+
+The old demo autosave (`sunset-demo:autosave`) is deleted on start.
+
+### Freeform blending (`src/tools/sunset/freeform`)
+
+Freeform uses **Soft cells** (chosen in step 1.1). The other two methods stay in the code as possible extra looks for later. Each is a direct-colour generator on the shared engine:
 
 | File | What it does |
 | --- | --- |
 | `points.ts` | The colour point (x, y from 0 to 1, OKLCH colour, spread 0.25–3, up to 8 points), packing points into uniforms, how the 0–1 softness slider maps onto each method, a TypeScript copy of each method's weights for the tests, and the smooth-surface solver. |
 | `blend.ts` | The three generators: **Soft cells** (each colour holds an area; weights fall off exponentially with a smoothed distance, so edges are equally soft however far apart points are), **Smooth inverse distance** (classic inverse-distance weights with a smoothing radius), **Smooth surface** (thin-plate spline solved on the CPU when points change; weights are kept above zero so no colours outside the palette appear). All three share one OKLCH blend: lightness and chroma are averaged, the hue follows the vivid colours, and chroma drops only where two nearly opposite hues cancel, so the hue never flips in a hard line. |
 
-Distances are measured in distance units (the shorter side is 1), so a point's influence stays round at every ratio. The temporary page `/dev/freeform.html` (code in `src/tools/sunset/prototype/`) shows the methods side by side with draggable points, softness, spread, test palettes and ratios. It is served by the dev server only and is never built. Delete the prototype folder and the page once the editor uses the chosen method.
+Distances are measured in distance units (the shorter side is 1), so a point's influence stays round at every ratio. `softCellsColorAt` in `points.ts` is a CPU copy of the Soft cells shader, used to give a new point the colour already under it.
 
 ## Homepage (`src/home`) and the tool list
 
@@ -176,4 +193,4 @@ Distances are measured in distance units (the shorter side is 1), so a point's i
 
 ## Tests
 
-Vitest runs every `*.test.ts` file in `src/`, `config/` and `scripts/`. The tests that must exist are listed in `.claude/rules/engine.md`. `src/core/testing/demo-format.ts` is a small made-up tool used only by the core tests. `src/core/testing/scenes.ts` holds two test generators used by the GPU self-test and, until step 1.1, the Sunset page. Tests that need a GPU are described under "Engine tests that need a GPU" above.
+Vitest runs every `*.test.ts` file in `src/`, `config/` and `scripts/`. The tests that must exist are listed in `.claude/rules/engine.md`. `src/core/testing/demo-format.ts` is a small made-up tool used only by the core tests. `src/core/testing/scenes.ts` holds two test generators used by the GPU self-test. Tests that need a GPU are described under "Engine tests that need a GPU" above.

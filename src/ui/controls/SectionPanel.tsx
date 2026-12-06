@@ -5,18 +5,15 @@
  */
 import { useId, useState, type ReactNode } from 'react';
 import type { AnySetting } from '../../core/settings.ts';
-import { settingLock } from '../../core/store.ts';
 import { useDesign, useEditor } from '../editor.tsx';
 import { LockIcon, ResetIcon, ShuffleIcon, UnlockIcon } from '../icons.tsx';
 import { cardParents, shortLabel } from './format.ts';
 import { SettingRow } from './SettingRow.tsx';
 
 export function SectionTools({ sectionId, label }: { sectionId: string; label: string }) {
-  const { settings, store, shuffle } = useEditor();
-  const lockKeys = settings
-    .inSection(sectionId)
-    .filter((s) => s.lockable)
-    .map((s) => settingLock(s.id));
+  const { settings, store, shuffle, resetSection, sectionLockKeys } = useEditor();
+  const data = useDesign((s) => s.design.data);
+  const lockKeys = sectionLockKeys(sectionId, data);
   const allLocked = useDesign((s) => lockKeys.length > 0 && lockKeys.every((k) => s.locks.includes(k)));
 
   const toggleAll = () => {
@@ -31,7 +28,7 @@ export function SectionTools({ sectionId, label }: { sectionId: string; label: s
         className="pd-mini pd-mini--filled"
         aria-label={`Shuffle ${label}`}
         title={`Shuffle ${label}`}
-        onClick={() => shuffle(settings.inSection(sectionId).map((s) => s.id), `Shuffle ${label}`)}
+        onClick={() => shuffle(settings.inSection(sectionId).map((s) => s.id), `Shuffle ${label}`, sectionId)}
       >
         <ShuffleIcon size={13} />
       </button>
@@ -52,7 +49,7 @@ export function SectionTools({ sectionId, label }: { sectionId: string; label: s
         className="pd-mini pd-mini--filled"
         aria-label={`Reset ${label}`}
         title={`Reset ${label}`}
-        onClick={() => store.getState().resetSection(sectionId)}
+        onClick={() => resetSection(sectionId)}
       >
         <ResetIcon size={13} />
       </button>

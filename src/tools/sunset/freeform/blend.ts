@@ -1,6 +1,7 @@
 /**
- * Freeform blending methods (step 1.1 prototype). Three direct-colour generators that draw the same
- * colour points in different ways, so the owner can judge them by eye:
+ * Freeform blending methods: three direct-colour generators that draw the same colour points in
+ * different ways. The owner chose **Soft cells** in step 1.1 and Sunset's Freeform type uses it; the
+ * other two were liked as well and stay here as possible extra looks.
  *
  * - Soft cells: each colour holds its own area; neighbours meet in soft edges (normalised exponential falloff).
  * - Smooth inverse distance: colours spread from their points and run into each other (Shepard,
@@ -9,21 +10,11 @@
  *
  * All three turn positions into weights and share one OKLCH blend, so only the weights differ.
  */
-import { defineSettings, number, type ValuesOf } from '../../../core/settings.ts';
 import { defineGenerator, type Generator } from '../../../core/render/types.ts';
 import { cellsSigma, idwEpsilon, idwPower, MAX_POINTS, pointUniforms, surfaceMatrix, SURFACE_FLOOR, SURFACE_ROWS, toUnits, unitSize, type FreeformData } from './points.ts';
 
-const prototypeSettingList = [
-  number({ id: 'softness', label: 'Softness', section: 'shape', default: 0.5, min: 0, max: 1, step: 0.01 }),
-] as const;
-
-/** Settings of the temporary prototype page. The real Sunset definition comes with the editor. */
-export const freeformPrototypeSettings = defineSettings({
-  sections: [{ id: 'shape', label: 'Shape' }],
-  settings: [...prototypeSettingList],
-});
-
-export type FreeformValues = ValuesOf<typeof prototypeSettingList>;
+/** The settings these generators read. Sunset declares `softness` once, in its settings definition. */
+export type FreeformValues = { softness: number };
 
 /**
  * Shared GLSL. `ff_blend` turns weights (summing to 1, possibly negative for the smooth surface) into a

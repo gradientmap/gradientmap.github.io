@@ -1,11 +1,11 @@
 /**
- * Freeform colour points and the CPU side of the blending methods (step 1.1 prototype).
+ * Freeform colour points as the renderer sees them, and the CPU side of the blending methods.
  *
  * Points are stored relative to the canvas (x, y from 0 to 1, top left origin, engine rule 2). For
  * blending they are converted to distance units (the shorter side is 1), so a point's influence is a
  * circle at every ratio. The same maths is mirrored in TypeScript for the tests.
  */
-import type { Oklch } from '../../../core/color.ts';
+import { normalizeOklch, toGamut, type Oklch } from '../../../core/color.ts';
 import type { FrameInfo } from '../../../core/render/types.ts';
 
 export const MAX_POINTS = 8;
@@ -85,6 +85,53 @@ export function cellsWeights(q: readonly [number, number], pts: readonly (readon
   const e = pts.map(([x, y, spread]) => -Math.sqrt(((q[0] - x) / spread) ** 2 + ((q[1] - y) / spread) ** 2 + s * s) / s);
   const m = Math.max(...e);
   return normalise(e.map((v) => Math.exp(v - m)));
+}
+
+/**
+ * The colour Soft cells draws at a spot (x, y from 0 to 1), worked out on the CPU with the same maths as
+ * the shader's `ff_blend`. Used to give a new point the colour that is already there.
+ */
+export function softCellsColorAt(
+  spot: Pick<FreeformPoint, 'x' | 'y'>,
+  points: readonly FreeformPoint[],
+  softness: number,
+  size: readonly [number, number],
+): Oklch {
+  const used = points.slice(0, MAX_POINTS);
+  if (used.length === 0) return { l: 0.5, c: 0, h: 0, alpha: 1 };
+  const w = cellsWeights(
+    toUnits(spot, size),
+    used.map((p) => [...toUnits(p, size), Math.min(SPREAD_MAX, Math.max(SPREAD_MIN, p.spread))] as const),
+    softness,
+  );
+  let L = 0;
+  let C = 0;
+  let A = 0;
+  let sumC = 0;
+  let hx = 0;
+  let hy = 0;
+  used.forEach((p, i) => {
+    const h = (p.color.h * Math.PI) / 180;
+    L += w[i] * p.color.l;
+    C += w[i] * p.color.c;
+    A += w[i] * p.color.alpha;
+    hx += w[i] * p.color.c * Math.cos(h);
+    hy += w[i] * p.color.c * Math.sin(h);
+    sumC += Math.abs(w[i]) * p.color.c;
+  });
+  const { u_colorRange: range } = pointUniforms(used);
+  const len = Math.hypot(hx, hy);
+  const t = Math.min(1, Math.max(0, len / Math.max(sumC, 1e-6) / 0.45));
+  const coherence = t * t * (3 - 2 * t);
+  const hue = (Math.atan2(hy, hx) * 180) / Math.PI;
+  return normalizeOklch(
+    toGamut({
+      l: Math.min(range[1], Math.max(range[0], L)),
+      c: len > 1e-9 ? Math.min(range[2], Math.max(0, C)) * coherence : 0,
+      h: hue < 0 ? hue + 360 : hue,
+      alpha: Math.min(1, Math.max(0, A)),
+    }),
+  );
 }
 
 /** Smooth inverse distance: 1 / (d² + ε²)^(p/2), normalised. */

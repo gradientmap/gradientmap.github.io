@@ -165,3 +165,181 @@
 .sunset-adjust .pd-link {
   align-self: center;
 }
+
+/* Selected colour in the dock: name, hex and picker, lock and remove. */
+.sunset-selected {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.sunset-colour-actions {
+  display: inline-flex;
+  gap: 4px;
+}
+
+.sunset-add:disabled,
+.pd-mini:disabled {
+  opacity: 0.45;
+  cursor: not-allowed;
+}
+
+.sunset-field {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  min-width: 0;
+}
+
+.sunset-rule {
+  width: 100%;
+  margin: 2px 0;
+  border: 0;
+  border-top: 1px solid var(--border);
+}
+
+/* "Choose a picture" is a label styled as a button; the file input itself is hidden. */
+.sunset-file {
+  justify-content: center;
+  cursor: pointer;
+}
+
+.sunset-file:has(+ input:focus-visible) {
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
+}
+
+/* A row of colours, used for colours found in a picture and for saved palettes. */
+.sunset-strip {
+  display: flex;
+  height: 36px;
+  border-radius: 8px;
+  overflow: hidden;
+  box-shadow: inset 0 0 0 1px rgb(0 0 0 / 0.12);
+}
+
+.sunset-strip > span {
+  flex: 1;
+}
+
+.sunset-strip--small {
+  flex: none;
+  width: 84px;
+  height: 22px;
+  border-radius: 6px;
+}
+
+.sunset-saved-body {
+  width: min(300px, calc(100vw - 48px));
+}
+
+.sunset-saved {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  max-height: 240px;
+  overflow-y: auto;
+}
+
+.sunset-saved li {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.sunset-saved-use {
+  flex: 1;
+  min-width: 0;
+  min-height: var(--hit);
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 4px 6px;
+  border: 0;
+  border-radius: 8px;
+  background: transparent;
+  color: inherit;
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+
+.sunset-saved-use:hover {
+  background: var(--field);
+}
+
+.sunset-saved-name {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.sunset-saved-confirm {
+  color: var(--accent);
+}
+
+.sunset-name {
+  flex: 1;
+  width: auto;
+  min-width: 0;
+  text-align: left;
+}
+
+/* Selected point in the inspector: colour, X and Y side by side, then spread. */
+.sunset-point-grid {
+  display: grid;
+  grid-template-columns: minmax(0, 1.6fr) minmax(0, 1fr) minmax(0, 1fr);
+  gap: 8px;
+  align-items: end;
+}
+
+.sunset-point-grid .pd-hex {
+  width: 100%;
+  min-width: 0;
+  flex: 1;
+}
+
+.sunset-percent {
+  width: 100%;
+  text-align: left;
+}
+
+.sunset-spread {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+}
+
+.sunset-spread .pd-row {
+  flex: 1;
+  min-width: 0;
+}
+
+.sunset-hide {
+  margin-left: 10px;
+  font-size: 12px;
+}
+
+/* Typed fields (X, Y, palette name) look like fields, as in the mockup. */
+.sunset-percent,
+.sunset-name {
+  padding: 6px 8px;
+  border-color: var(--border-strong);
+  background: var(--field);
+  color: var(--text);
+}
+
+/* Option rows in the New palette window: equal parts on one line. */
+.sunset-field .pd-segmented {
+  flex-wrap: nowrap;
+}
+
+.sunset-field .pd-seg {
+  flex: 1 1 0;
+  min-width: 0;
+  padding-inline: 4px;
+}

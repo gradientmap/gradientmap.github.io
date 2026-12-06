@@ -1,8 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { hexToOklch } from '../../../core/color.ts';
-import { seededPoints, TEST_PALETTES } from '../prototype/layout.ts';
 import { BLEND_METHODS } from './blend.ts';
-import { cellsWeights, idwWeights, invert, pointUniforms, surfaceMatrix, surfaceWeights, toUnits, unitSize, type FreeformPoint } from './points.ts';
+import { cellsWeights, idwWeights, invert, pointUniforms, softCellsColorAt, surfaceMatrix, surfaceWeights, toUnits, unitSize, type FreeformPoint } from './points.ts';
 
 type P = readonly [number, number, number];
 const SOFTNESS = [0, 0.25, 0.5, 1];
@@ -109,14 +108,22 @@ describe('Freeform uniforms and shaders', () => {
   });
 });
 
-describe('Prototype layouts', () => {
-  it('the same seed gives the same layout; another seed a different one', () => {
-    const a = seededPoints(7, TEST_PALETTES[0]);
-    expect(seededPoints(7, TEST_PALETTES[0])).toEqual(a);
-    expect(seededPoints(8, TEST_PALETTES[0])).not.toEqual(a);
-    a.forEach((p) => {
-      expect(p.x).toBeGreaterThanOrEqual(0.1);
-      expect(p.x).toBeLessThanOrEqual(0.9);
-    });
+describe('Soft cells colour on the CPU', () => {
+  const size: [number, number] = [1, 1.25];
+  const points: FreeformPoint[] = [
+    { id: 'a', x: 0.2, y: 0.2, spread: 1, color: hexToOklch('#c2187a')! },
+    { id: 'b', x: 0.8, y: 0.8, spread: 1, color: hexToOklch('#ffc93c')! },
+  ];
+
+  it('gives a point its own colour where it sits, with no softness', () => {
+    const at = softCellsColorAt(points[0], points, 0, size);
+    expect(at.l).toBeCloseTo(points[0].color.l, 3);
+    expect(at.c).toBeCloseTo(points[0].color.c, 3);
+  });
+
+  it('blends between points, staying inside the palette’s lightness', () => {
+    const mid = softCellsColorAt({ x: 0.5, y: 0.5 }, points, 0.5, size);
+    expect(mid.l).toBeGreaterThan(points[0].color.l);
+    expect(mid.l).toBeLessThan(points[1].color.l);
   });
 });

@@ -7,6 +7,7 @@ export function Popover({
   buttonLabel,
   title,
   align = 'end',
+  above = false,
   children,
 }: {
   /** Visible button content. */
@@ -17,6 +18,8 @@ export function Popover({
   /** Name of the panel for screen readers. */
   title: string;
   align?: 'start' | 'end';
+  /** Opens upwards, for buttons near the bottom of the screen. */
+  above?: boolean;
   children: (close: () => void) => ReactNode;
 }) {
   const [open, setOpen] = useState(false);
@@ -66,7 +69,7 @@ export function Popover({
       <div
         ref={panelRef}
         id={panelId}
-        className={`pd-popover pd-popover--${align}`}
+        className={`pd-popover pd-popover--${align}${above ? ' pd-popover--above' : ''}`}
         role="dialog"
         aria-label={title}
         hidden={!open}

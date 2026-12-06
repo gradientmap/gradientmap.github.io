@@ -1,18 +1,33 @@
 /**
- * Sunset's panels for the editor shell. Most are placeholders for later build steps; the Colours dock and
- * the inspector sections are live, built from the demo settings by the interface kit.
+ * Sunset's panels for the editor shell: the type picker, the canvas with its colour points, and the
+ * inspector (selected point, then Shape, Effects and Adjust). The Colours dock is in colours.tsx.
  */
-import { useState } from 'react';
-import { SettingRow } from '../../ui/controls/SettingRow.tsx';
-import { SectionPanel, SectionTools } from '../../ui/controls/SectionPanel.tsx';
-import { useDesign, useEditor } from '../../ui/editor.tsx';
-import { EyedropperIcon, LockIcon } from '../../ui/icons.tsx';
+import { useId, useState, type KeyboardEvent } from 'react';
+import { oklchToHex } from '../../core/color.ts';
+import { sizeForRatio } from '../../core/render/tiles.ts';
+import type { QualityLevel } from '../../core/settings.ts';
+import type { Renderer } from '../../core/render/renderer.ts';
+import { PointLayer, type CanvasHandle } from '../../ui/canvas/PointLayer.tsx';
+import { ColorField } from '../../ui/controls/ColorField.tsx';
+import { parseNumber } from '../../ui/controls/format.ts';
+import { SectionPanel } from '../../ui/controls/SectionPanel.tsx';
+import { ValueSlider } from '../../ui/controls/ValueSlider.tsx';
+import { PHONE_QUERY, useMediaQuery } from '../../ui/hooks.ts';
+import { LockIcon, ResetIcon, UnlockIcon } from '../../ui/icons.tsx';
+import { CanvasStage, PreviewCanvas } from '../../ui/shell/CanvasStage.tsx';
+import { ratioLabel } from '../../ui/shell/RatioPicker.tsx';
 import { Tabs } from '../../ui/Tabs.tsx';
 import { comingLater } from '../../ui/toast.tsx';
-import { oklchToHex, type Oklch } from '../../core/color.ts';
-import { settingLock } from '../../core/store.ts';
+import { useSelected, useSunset, useSunsetActions, useSunsetState } from './context.tsx';
+import { MAX_POINTS, pointLock, SPREAD_MAX, SPREAD_MIN, sunsetScene } from './design.ts';
+import { canAddPoint, canRemovePoint } from './edit.ts';
 
-/** The five gradient types with the mockup's mini previews. They arrive in steps 1.1 to 1.3. */
+/** Ring radius at spread 1 on the canvas, in units of the shorter side. */
+const RING_UNIT = 0.16;
+/** Caption size: the longest side used to describe the canvas, as in the mockup (1080 × 1920). */
+const CAPTION_SIDE = 1920;
+
+/** The five gradient types with the mockup's mini previews. Freeform is live; the others arrive in step 1.3. */
 const TYPES = [
   { id: 'classic', label: 'Classic', preview: 'linear-gradient(160deg, #5B2A86, #E8456B 55%, #FFC93C)' },
   {
@@ -40,13 +55,19 @@ export function TypePicker({ headingLevel = 2 }: { headingLevel?: 2 | 3 }) {
         <Heading className="pd-panel-title">Gradient type</Heading>
         <div className="pd-tiles">
           {TYPES.map((t) => (
-            <button key={t.id} type="button" className="pd-tile" aria-pressed={false} onClick={() => comingLater('Gradient types', '1.1 to 1.3')}>
+            <button
+              key={t.id}
+              type="button"
+              className="pd-tile"
+              aria-pressed={t.id === 'freeform'}
+              onClick={() => t.id !== 'freeform' && comingLater(t.label, '1.3')}
+            >
               <span className="pd-tile-preview" aria-hidden="true" style={{ background: t.preview }} />
               {t.label}
             </button>
           ))}
         </div>
-        <p className="pd-placeholder">The real gradient types arrive in steps 1.1 to 1.3. For now the canvas shows the engine’s test pattern.</p>
+        <p className="pd-placeholder">Freeform is ready. Classic, Blobs, Flow and Soft shape arrive in step 1.3.</p>
       </div>
       <div className="sunset-group">
         <Heading className="pd-panel-title">Freeform presets</Heading>
@@ -82,83 +103,184 @@ export function LeftPanel() {
   );
 }
 
-/** Black or white, whichever reads better on the colour (for the number on a swatch). */
-function readableInk(hex: string): string {
-  const lin = (i: number) => {
-    const v = parseInt(hex.slice(i, i + 2), 16) / 255;
-    return v <= 0.04045 ? v / 12.92 : ((v + 0.055) / 1.055) ** 2.4;
-  };
-  const y = 0.2126 * lin(1) + 0.7152 * lin(3) + 0.0722 * lin(5);
-  return (y + 0.05) / 0.05 > 1.05 / (y + 0.05) ? '#18181B' : '#FFFFFF';
-}
+// ---------- Canvas ----------
 
-/** One colour in the dock: selects it for the row next to the strip. Shows a lock badge while locked. */
-function DockSwatch({ id, index, selected, onSelect }: { id: string; index: number; selected: boolean; onSelect: () => void }) {
-  const { settings } = useEditor();
-  const setting = settings.get(id)!;
-  const value = useDesign((s) => s.design.settings[id]) as Oklch;
-  const locked = useDesign((s) => s.locks.includes(settingLock(id)));
-  const hex = oklchToHex(value);
-  const ink = readableInk(hex);
+export function SunsetCanvas({ ready, quality, onRenderer }: { ready: boolean; quality: QualityLevel; onRenderer: (r: Renderer | null) => void }) {
+  const { selection, selectPoint } = useSunset();
+  const actions = useSunsetActions();
+  const design = useSunsetState((s) => s.design);
+  const locks = useSunsetState((s) => s.locks);
+  const touch = useMediaQuery('(pointer: coarse)');
+  const phone = useMediaQuery(PHONE_QUERY);
+  const [hidden, setHidden] = useState(false);
+  const scene = sunsetScene(design, quality);
+  const caption = sizeForRatio(design.ratio, CAPTION_SIDE);
+  const { palette, points } = design.data;
+
+  const handles: CanvasHandle[] = points.map((p, i) => {
+    const colour = palette.find((c) => c.id === p.colorId) ?? palette[0];
+    const hex = oklchToHex(colour.color);
+    return { id: p.id, x: p.x, y: p.y, spread: p.spread, color: hex, label: `Point ${i + 1}, ${hex.toUpperCase()}`, locked: locks.includes(pointLock(p.id)) };
+  });
+
+  const full = points.length >= MAX_POINTS;
+  const hint = full ? 'up to 8 points' : `${touch ? 'double-tap' : 'double-click'} empty space to add a point`;
+
   return (
-    <button
-      type="button"
-      className="sunset-swatch"
-      aria-pressed={selected}
-      aria-label={`${setting.label}, ${hex.toUpperCase()}${locked ? ', locked' : ''}`}
-      onClick={onSelect}
+    <CanvasStage
+      ratio={design.ratio}
+      caption={
+        <>
+          {caption.width} × {caption.height} · {ratioLabel(design.ratio)}
+          {!phone && <> · {hint}</>}
+          <button type="button" className="pd-link sunset-hide" aria-pressed={hidden} onClick={() => setHidden(!hidden)}>
+            {hidden ? 'Show points' : 'Hide points'}
+          </button>
+        </>
+      }
     >
-      <span className="sunset-swatch-color" style={{ background: hex, color: ink }}>
-        {index + 1}
-        {locked && (
-          <span className="sunset-swatch-lock">
-            <LockIcon size={10} />
-          </span>
-        )}
-      </span>
-      <span className="sunset-swatch-hex">{hex.toUpperCase()}</span>
-    </button>
+      {ready && <PreviewCanvas scene={scene} ratio={design.ratio} quality={quality} label="Gradient preview" onRenderer={onRenderer} />}
+      {ready && (
+        <PointLayer
+          handles={handles}
+          selectedId={selection.pointId}
+          onSelect={selectPoint}
+          onMove={actions.movePoint}
+          onSpread={actions.setSpread}
+          onAdd={full ? undefined : (spot) => void actions.addPointAt(spot)}
+          onRemove={actions.removePoint}
+          spreadRange={[SPREAD_MIN, SPREAD_MAX]}
+          ringUnit={RING_UNIT}
+          hidden={hidden}
+        />
+      )}
+    </CanvasStage>
   );
 }
 
-export function ColoursDock({ compact = false }: { compact?: boolean }) {
-  const { settings } = useEditor();
-  const list = settings.inSection('colours');
-  const [selected, setSelected] = useState(list[0].id);
-  const current = list.find((s) => s.id === selected) ?? list[0];
+// ---------- Inspector ----------
+
+/** A percentage box for X or Y: type a number, or use the up and down arrows (Shift for 10). */
+function PercentField({ label, value, onChange }: { label: string; value: number; onChange: (v: number) => void }) {
+  const id = useId();
+  const [draft, setDraft] = useState<string | null>(null);
+  const shown = `${Math.round(value * 1000) / 10}%`;
+  const commit = () => {
+    const parsed = draft === null ? null : parseNumber(draft);
+    if (parsed !== null) onChange(parsed / 100);
+    setDraft(null);
+  };
+  const onKey = (e: KeyboardEvent<HTMLInputElement>) => {
+    if (e.key === 'Enter') commit();
+    else if (e.key === 'Escape') setDraft(null);
+    else if (e.key === 'ArrowUp' || e.key === 'ArrowDown') {
+      e.preventDefault();
+      setDraft(null);
+      onChange(value + (e.shiftKey ? 0.1 : 0.01) * (e.key === 'ArrowUp' ? 1 : -1));
+    }
+  };
   return (
-    <section className={`sunset-dock${compact ? ' sunset-dock--compact' : ''}`} aria-labelledby="sunset-colours-title">
-      <div className="sunset-dock-title">
-        <h2 id="sunset-colours-title" className={compact ? 'visually-hidden' : 'pd-section-title'}>
-          Colours
-        </h2>
-        {!compact && <span className="pd-small pd-quiet">The test pattern blends these five colours</span>}
-      </div>
-      <div className="sunset-swatches" role="group" aria-label="Colours in this design">
-        {list.map((s, i) => (
-          <DockSwatch key={s.id} id={s.id} index={i} selected={s.id === current.id} onSelect={() => setSelected(s.id)} />
-        ))}
-        <button type="button" className="sunset-add" aria-label="Add colour" onClick={() => comingLater('Adding colours', '1.2')}>
-          +
+    <label className="sunset-field" htmlFor={id}>
+      <span className="pd-small pd-quiet">{label}</span>
+      <input id={id} className="pd-value sunset-percent" type="text" inputMode="decimal" value={draft ?? shown} onFocus={(e) => e.target.select()} onChange={(e) => setDraft(e.target.value)} onBlur={commit} onKeyDown={onKey} />
+    </label>
+  );
+}
+
+export function PointPanel({ headingLevel = 2 }: { headingLevel?: 2 | 3 }) {
+  const actions = useSunsetActions();
+  const { point, pointIndex, colour, colourIndex, data } = useSelected();
+  const locked = useSunsetState((s) => (point ? s.locks.includes(pointLock(point.id)) : false));
+  const Heading = headingLevel === 2 ? 'h2' : 'h3';
+  const headingId = useId();
+
+  if (!point) {
+    return (
+      <section className="pd-section" aria-labelledby={headingId}>
+        <div className="pd-section-head">
+          <Heading id={headingId} className="pd-section-title">
+            Colour points
+          </Heading>
+        </div>
+        <p className="pd-small pd-quiet">
+          Select a point on the canvas to change its colour, place and spread. Double-click (or double-tap) empty space to add one; a design holds 2 to 8 points.
+        </p>
+        <button
+          type="button"
+          className="pd-btn"
+          disabled={!canAddPoint(data)}
+          onClick={() => void actions.addColour()}
+        >
+          Add a point
         </button>
-      </div>
-      <div className="sunset-selected">
-        <SettingRow setting={current} />
-      </div>
-      <div className="sunset-dock-tools">
-        <SectionTools sectionId="colours" label="Colours" />
-        <button type="button" className="pd-btn" onClick={() => comingLater('The palette generator', '1.2')}>
-          New palette
-        </button>
-        <button type="button" className="pd-btn" onClick={() => comingLater('Colours from an image', '1.2')}>
-          From image
-        </button>
-        {!compact && (
-          <button type="button" className="pd-icon-btn" aria-label="Pick a colour from the screen" onClick={() => comingLater('The eyedropper', '1.2')}>
-            <EyedropperIcon />
+      </section>
+    );
+  }
+
+  return (
+    <section className="pd-section sunset-point" aria-labelledby={headingId}>
+      <div className="pd-section-head">
+        <Heading id={headingId} className="pd-section-title">
+          Point {pointIndex + 1}
+        </Heading>
+        <span className="pd-section-tools">
+          <button
+            type="button"
+            className="pd-mini pd-mini--filled pd-lock"
+            aria-label={`Lock point ${pointIndex + 1}`}
+            aria-pressed={locked}
+            title={locked ? 'Locked: shuffle leaves its place and spread alone' : 'Lock so shuffle leaves its place and spread alone'}
+            onClick={() => actions.toggleLock(pointLock(point.id))}
+          >
+            {locked ? <LockIcon size={13} /> : <UnlockIcon size={13} />}
           </button>
-        )}
+          <button
+            type="button"
+            className="pd-mini pd-mini--filled"
+            aria-label={`Remove point ${pointIndex + 1}`}
+            title={canRemovePoint(data) ? 'Remove this point (Delete)' : 'A design keeps at least two points'}
+            disabled={!canRemovePoint(data)}
+            onClick={() => actions.removePoint(point.id)}
+          >
+            <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={2} strokeLinecap="round" aria-hidden="true">
+              <path d="M6 6l12 12M18 6 6 18" />
+            </svg>
+          </button>
+        </span>
       </div>
+      <div className="sunset-point-grid">
+        <div className="sunset-field">
+          <span className="pd-small pd-quiet">Colour {colourIndex + 1}</span>
+          <ColorField label={`Colour ${colourIndex + 1}`} value={colour.color} onChange={(c) => actions.setColour(colour.id, c, `Colour ${colourIndex + 1}`)} />
+        </div>
+        <PercentField label="X" value={point.x} onChange={(x) => actions.movePoint(point.id, { x, y: point.y })} />
+        <PercentField label="Y" value={point.y} onChange={(y) => actions.movePoint(point.id, { x: point.x, y })} />
+      </div>
+      <div className="sunset-spread">
+        <ValueSlider
+          label="Spread"
+          value={point.spread}
+          min={SPREAD_MIN}
+          max={SPREAD_MAX}
+          step={0.05}
+          scale={100}
+          format={(v) => `${Math.round(v * 100)}%`}
+          onChange={(v) => actions.setSpread(point.id, v)}
+        />
+        <button
+          type="button"
+          className="pd-mini"
+          aria-label="Reset spread"
+          title="Back to 100%"
+          hidden={point.spread === 1}
+          onClick={() => actions.setSpread(point.id, 1)}
+        >
+          <ResetIcon size={13} />
+        </button>
+      </div>
+      {data.points.filter((p) => p.colorId === colour.id).length > 1 && (
+        <p className="pd-small pd-quiet">Other points use this colour too; changing it changes them all.</p>
+      )}
     </section>
   );
 }
@@ -166,9 +288,7 @@ export function ColoursDock({ compact = false }: { compact?: boolean }) {
 export function Inspector() {
   return (
     <>
-      <div className="pd-section">
-        <p className="pd-placeholder">Select a colour point on the canvas to edit its colour, position and spread (step 1.2).</p>
-      </div>
+      <PointPanel />
       <SectionPanel sectionId="shape" headingLevel={2} />
       <SectionPanel sectionId="effects" headingLevel={2} />
       <div className="pd-section sunset-adjust">

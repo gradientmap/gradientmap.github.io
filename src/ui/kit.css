@@ -1072,7 +1072,7 @@
 .pd-float {
   position: fixed;
   z-index: 35;
-  width: 280px;
+  width: var(--float-width, 280px);
   max-width: calc(100vw - 16px);
   border: 1px solid var(--border);
   border-radius: 12px;
@@ -1111,6 +1111,8 @@
 }
 
 .pd-float-body {
+  max-height: calc(100dvh - 72px);
+  overflow-y: auto;
   padding: 14px;
 }
 
@@ -1495,5 +1497,147 @@
 }
 
 .pd-float:focus {
+  outline: none;
+}
+
+/* ---------- On-canvas point editor (canvas/PointLayer.tsx) ---------- */
+
+.pd-points {
+  --point-hit: 32px;
+  position: absolute;
+  inset: 0;
+  container-type: size;
+  touch-action: none;
+  -webkit-user-select: none;
+  user-select: none;
+}
+
+@media (pointer: coarse) {
+  .pd-points {
+    --point-hit: 44px;
+  }
+}
+
+.pd-phone .pd-points {
+  --point-hit: 44px;
+}
+
+.pd-points.is-hidden {
+  pointer-events: none;
+}
+
+.pd-point {
+  position: absolute;
+  display: grid;
+  place-items: center;
+  width: var(--point-hit);
+  height: var(--point-hit);
+  margin: calc(var(--point-hit) / -2) 0 0 calc(var(--point-hit) / -2);
+  padding: 0;
+  border: 0;
+  border-radius: 50%;
+  background: transparent;
+  cursor: grab;
+  touch-action: none;
+}
+
+.pd-point:active {
+  cursor: grabbing;
+}
+
+.pd-point-dot {
+  width: 18px;
+  height: 18px;
+  border: 2px solid #ffffff;
+  border-radius: 50%;
+  background: var(--dot);
+  box-shadow: 0 2px 8px rgb(0 0 0 / 0.4);
+  transition:
+    width 0.12s,
+    height 0.12s;
+}
+
+/* Selected: an accent ring with a thin white edge, so it shows on colours close to the accent too. */
+.pd-point[aria-pressed='true'] .pd-point-dot {
+  width: 22px;
+  height: 22px;
+  box-shadow:
+    0 0 0 3px var(--accent),
+    0 0 0 4.5px rgb(255 255 255 / 0.9),
+    0 2px 8px rgb(0 0 0 / 0.4);
+}
+
+.pd-point:focus-visible {
+  outline: none;
+}
+
+/* White ring with a dark halo, so focus shows on any colour. */
+.pd-point:focus-visible .pd-point-dot {
+  outline: 2px solid #ffffff;
+  outline-offset: 4px;
+  box-shadow:
+    0 0 0 3px var(--accent),
+    0 0 0 8px rgb(0 0 0 / 0.45);
+}
+
+.pd-point-lock {
+  position: absolute;
+  top: calc(50% - 18px);
+  left: calc(50% + 4px);
+  display: grid;
+  place-items: center;
+  width: 15px;
+  height: 15px;
+  border-radius: 50%;
+  background: #18181b;
+  color: #ffffff;
+  pointer-events: none;
+}
+
+/* The selected point's spread, measured on the shorter side so it stays a circle. */
+.pd-point-ring {
+  position: absolute;
+  width: calc(var(--spread) * var(--ring-unit) * 200cqmin);
+  height: calc(var(--spread) * var(--ring-unit) * 200cqmin);
+  border: 1.5px dashed rgb(255 255 255 / 0.9);
+  border-radius: 50%;
+  box-shadow:
+    0 0 0 1px rgb(0 0 0 / 0.22),
+    inset 0 0 0 1px rgb(0 0 0 / 0.22);
+  transform: translate(-50%, -50%);
+  pointer-events: none;
+}
+
+.pd-point-knob {
+  position: absolute;
+  left: calc(50% + var(--kx) * 50%);
+  top: calc(50% + var(--ky) * 50%);
+  width: 14px;
+  height: 14px;
+  margin: -7px 0 0 -7px;
+  border-radius: 50%;
+  background: #ffffff;
+  box-shadow:
+    0 0 0 2px var(--accent),
+    0 1px 4px rgb(0 0 0 / 0.45);
+  cursor: grab;
+  pointer-events: auto;
+  touch-action: none;
+}
+
+/* A bigger invisible area around the knob, easy to catch with a finger. */
+.pd-point-knob::before {
+  content: '';
+  position: absolute;
+  inset: calc((14px - var(--point-hit)) / 2);
+  border-radius: 50%;
+}
+
+.pd-popover--above {
+  top: auto;
+  bottom: calc(100% + 6px);
+}
+
+.pd-points:focus {
   outline: none;
 }

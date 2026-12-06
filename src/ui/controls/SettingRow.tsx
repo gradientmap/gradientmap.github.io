@@ -2,11 +2,12 @@
  * One setting as one row: label, the control for its kind, and reset and lock buttons. Everything is
  * read from the settings definition; nothing about a particular setting is written here (engine rule 1).
  */
-import { useEffect, useId, useRef, useState, type CSSProperties, type KeyboardEvent } from 'react';
-import { hexToOklch, oklchToHex, type Oklch } from '../../core/color.ts';
+import { useId, useState, type CSSProperties, type KeyboardEvent } from 'react';
+import type { Oklch } from '../../core/color.ts';
 import type { AnySetting, ChoiceSetting, ColorSetting, NumberSetting, SettingValue, ToggleSetting } from '../../core/settings.ts';
 import { isLocked, settingLock } from '../../core/store.ts';
-import { useDesign, useEditor } from '../editor.tsx';
+import { useDesign, useEditor, useGesture } from '../editor.tsx';
+import { ColorField } from './ColorField.tsx';
 import { LockIcon, ResetIcon, UnlockIcon } from '../icons.tsx';
 import { choiceAsButtons, formatNumber, parseNumber } from './format.ts';
 
@@ -19,19 +20,6 @@ interface ControlProps<S extends AnySetting> {
   readonly labelId: string;
   /** Id of the help text under the row, if any. */
   readonly describedBy?: string;
-}
-
-/** Groups everything between press and release into one undo step. */
-function useGesture(label: string) {
-  const { store } = useEditor();
-  return {
-    begin() {
-      if (!store.getState().gesture) store.getState().beginGesture(label);
-    },
-    end() {
-      store.getState().endGesture();
-    },
-  };
 }
 
 const STEP_KEYS = new Set(['ArrowLeft', 'ArrowRight', 'ArrowUp', 'ArrowDown', 'PageUp', 'PageDown', 'Home', 'End']);
@@ -151,76 +139,9 @@ function ChoiceControl({ setting, value, inputId, labelId }: ControlProps<Choice
   );
 }
 
-/**
- * The system colour picker for one colour setting, as an invisible input laid over a swatch. Everything
- * picked while the picker is open is one undo step. Transparency is kept (the picker only knows solid colours).
- */
-export function ColorPickerInput({ setting, id, label }: { setting: ColorSetting; id?: string; label: string }) {
-  const { store } = useEditor();
-  const gesture = useGesture(setting.label);
-  const pickerRef = useRef<HTMLInputElement>(null);
-  const value = useDesign((s) => s.design.settings[setting.id]) as Oklch;
-  const hex = oklchToHex(value);
-
-  // The picker sends many "input" events while dragging and one "change" when it closes.
-  useEffect(() => {
-    const picker = pickerRef.current!;
-    const end = () => gesture.end();
-    picker.addEventListener('change', end);
-    return () => picker.removeEventListener('change', end);
-  });
-
-  return (
-    <input
-      ref={pickerRef}
-      id={id}
-      type="color"
-      value={hex.slice(0, 7)}
-      aria-label={label}
-      onInput={(e) => {
-        const picked = hexToOklch(e.currentTarget.value);
-        if (!picked) return;
-        gesture.begin();
-        store.getState().setSetting(setting.id, { ...picked, alpha: value.alpha });
-      }}
-      onBlur={gesture.end}
-    />
-  );
-}
-
 function ColorControl({ setting, value, inputId }: ControlProps<ColorSetting>) {
   const { store } = useEditor();
-  const hex = oklchToHex(value as Oklch);
-  const [draft, setDraft] = useState<string | null>(null);
-
-  const commit = () => {
-    const parsed = draft === null ? null : hexToOklch(draft.startsWith('#') ? draft : `#${draft}`);
-    if (parsed) store.getState().setSetting(setting.id, parsed);
-    setDraft(null);
-  };
-
-  return (
-    <span className="pd-color">
-      <span className="pd-swatch" style={{ background: hex }}>
-        <ColorPickerInput setting={setting} id={inputId} label={`${setting.label}, choose colour`} />
-      </span>
-      <input
-        className="pd-value pd-hex"
-        type="text"
-        spellCheck={false}
-        autoComplete="off"
-        aria-label={`${setting.label}, hex code`}
-        value={draft ?? hex.toUpperCase()}
-        onFocus={(e) => e.target.select()}
-        onChange={(e) => setDraft(e.target.value)}
-        onBlur={commit}
-        onKeyDown={(e) => {
-          if (e.key === 'Enter') commit();
-          if (e.key === 'Escape') setDraft(null);
-        }}
-      />
-    </span>
-  );
+  return <ColorField id={inputId} label={setting.label} value={value as Oklch} onChange={(c) => store.getState().setSetting(setting.id, c)} />;
 }
 
 /** Reset and lock buttons for one setting. On computers they appear when the row is pointed at or focused. */
