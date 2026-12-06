@@ -47,6 +47,13 @@ describe('Sunset design format', () => {
     expect(design.data.palette.map((c) => c.id)).toEqual(['c1', 'c2']);
     expect(design.data.points).toHaveLength(3);
     expect(design.data.points[2].colorId).toBe('c1');
+    // Version 2 added the gradient stops: one per palette colour, evenly spaced.
+    expect(design.data.stops).toEqual([
+      { id: 's1', position: 0, colorId: 'c1', opacity: 1 },
+      { id: 's2', position: 1, colorId: 'c2', opacity: 1 },
+    ]);
+    expect(design.settings.type).toBe('freeform');
+    expect(design.settings.warp).toBe(false);
   });
 
   it('a new design has one point per Sunset colour', () => {
@@ -81,7 +88,7 @@ describe('Sunset design format', () => {
   it('draws Soft cells with each point in its palette colour', () => {
     const design = sunsetFormat.parse(JSON.parse(SUNSET_V1_JSON));
     const scene = sunsetScene(design, 'full');
-    expect(scene.generator.id).toBe('freeform-soft-cells');
+    expect(scene.generator.id).toBe('freeform-soft-cells+warp');
     const points = resolvePoints(design.data);
     expect(points[2].color).toEqual(design.data.palette[0].color);
     expect((scene.input.data as { points: unknown }).points).toEqual(points);
@@ -116,14 +123,16 @@ describe('Sunset palette and point edits', () => {
 
   it('reuses the closest colour when the palette is full', () => {
     const palette = Array.from({ length: MAX_COLOURS }, (_, i) => ({ id: `c${i + 1}`, color: hex(i === 3 ? '#ff0000' : '#000000') }));
-    const full: SunsetData = { palette, points: data.points.slice(0, 2) };
+    const full: SunsetData = { palette, points: data.points.slice(0, 2), stops: data.stops.slice(0, 2) };
     const added = addPoint(full, { x: 0.5, y: 0.5 }, hex('#ee1111'))!;
     expect(added.data.palette).toHaveLength(MAX_COLOURS);
     expect(added.data.points.at(-1)!.colorId).toBe('c4');
   });
 
   it('removes a point and its colour, but keeps at least two points', () => {
-    const fewer = removePoint(data, 'p2');
+    // The default gradient stops use every colour, so the colour stays while a stop uses it.
+    expect(removePoint(data, 'p2').palette).toHaveLength(5);
+    const fewer = removePoint({ ...data, stops: data.stops.filter((s) => s.colorId !== 'c2') }, 'p2');
     expect(fewer.points.map((p) => p.id)).toEqual(['p1', 'p3', 'p4', 'p5']);
     expect(fewer.palette.map((c) => c.id)).toEqual(['c1', 'c3', 'c4', 'c5']);
     let two: SunsetData = data;
@@ -137,11 +146,19 @@ describe('Sunset palette and point edits', () => {
     expect(removePoint(shared, 'p1').palette.map((c) => c.id)).toContain('c1');
   });
 
-  it('removes a colour with its points', () => {
-    expect(removeColour(data, 'c3').points.map((p) => p.id)).toEqual(['p1', 'p2', 'p4', 'p5']);
-    const two: SunsetData = { palette: data.palette.slice(0, 2), points: data.points.slice(0, 2) };
-    expect(canRemoveColour(two, 'c1')).toBe(false);
-    expect(removeColour(two, 'c1')).toBe(two);
+  it('removes a colour with its points and stops', () => {
+    const without = removeColour(data, 'c3');
+    expect(without.points.map((p) => p.id)).toEqual(['p1', 'p2', 'p4', 'p5']);
+    expect(without.stops.map((s) => s.id)).toEqual(['s1', 's2', 's4', 's5']);
+    // Two points and two stops always stay: the last ones switch to the closest other colour.
+    const two: SunsetData = { palette: data.palette.slice(0, 2), points: data.points.slice(0, 2), stops: data.stops.slice(0, 2) };
+    expect(canRemoveColour(two, 'c1')).toBe(true);
+    const one = removeColour(two, 'c1');
+    expect(one.palette.map((c) => c.id)).toEqual(['c2']);
+    expect(one.points.map((p) => p.colorId)).toEqual(['c2', 'c2']);
+    expect(one.stops.map((s) => s.colorId)).toEqual(['c2', 'c2']);
+    expect(canRemoveColour(one, 'c2')).toBe(false);
+    expect(removeColour(one, 'c2')).toBe(one);
   });
 
   it('moves points and changes spread within range, and reports no change', () => {
@@ -172,6 +189,10 @@ describe('Sunset palette and point edits', () => {
     expect(more.palette).toHaveLength(7);
     expect(more.points).toHaveLength(7);
     expect(more.points.slice(5).map((p) => p.colorId)).toEqual(['c6', 'c7']);
+    // Extra colours also get a stop each, in the widest gaps of the bar.
+    expect(more.stops).toHaveLength(7);
+    expect(more.stops.map((s) => s.colorId)).toEqual(expect.arrayContaining(['c6', 'c7']));
+    expect(more.stops.map((s) => s.position)).toEqual([...more.stops.map((s) => s.position)].sort((a, b) => a - b));
   });
 
   it('places extra points in empty space', () => {
@@ -183,6 +204,7 @@ describe('Sunset palette and point edits', () => {
     const changed = setColour(updatePoint(data, 'p1', { x: 0.9, spread: 2 }), 'c1', hex('#00ff00'));
     const colours = resetSectionData('colours', changed, RATIO);
     expect(colours.palette).toEqual(data.palette);
+    expect(colours.stops).toEqual(data.stops);
     expect(colours.points[0].x).toBe(0.9);
     const shape = resetSectionData('shape', changed, RATIO);
     expect(shape.points).toEqual(data.points);

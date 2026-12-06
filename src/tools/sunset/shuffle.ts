@@ -72,5 +72,5 @@ export function shuffleSunsetData(data: SunsetData, options: DataShuffleOptions)
     }
   }
 
-  return palette === data.palette && points === data.points ? data : { palette, points };
+  return palette === data.palette && points === data.points ? data : { ...data, palette, points };
 }

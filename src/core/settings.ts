@@ -29,7 +29,13 @@ interface SettingBase<Id extends string, V extends SettingValue> {
   /** Whether the setting can change over time in motion designs (phase 2). */
   readonly animatable: boolean;
   readonly help?: string;
-  readonly when?: SettingCondition;
+  /** Show only while this condition holds; with a list, only while every condition holds. */
+  readonly when?: SettingCondition | readonly SettingCondition[];
+  /**
+   * Shuffled only when its own section is shuffled, never by "Shuffle everything" (Sunset's gradient
+   * type: shuffling everything should give new looks of the same type).
+   */
+  readonly shuffleAlone?: boolean;
   /** Shown only after "More settings" is opened. Affects the interface only, never the stored design. */
   readonly advanced?: boolean;
 }
@@ -119,6 +125,13 @@ export interface SettingsDefinition<V extends SettingValues = SettingValues> {
   isVisible(id: string, values: V): boolean;
 }
 
+/** A setting's `when` as a list (empty when it is always shown). */
+export function conditionsOf(setting: Pick<AnySetting, 'when'>): readonly SettingCondition[] {
+  const when = setting.when;
+  if (!when) return [];
+  return 'id' in when ? [when as SettingCondition] : (when as readonly SettingCondition[]);
+}
+
 export function sameValue(a: SettingValue, b: SettingValue): boolean {
   if (typeof a === 'object' && typeof b === 'object') return sameColor(a, b);
   return Object.is(a, b);
@@ -155,7 +168,7 @@ function validate(sections: readonly Section[], list: readonly AnySetting[]) {
     }
   }
   for (const s of list) {
-    if (s.when) check(ids.has(s.when.id) && s.when.id !== s.id, `"${s.id}" depends on unknown setting "${s.when.id}"`);
+    for (const c of conditionsOf(s)) check(ids.has(c.id) && c.id !== s.id, `"${s.id}" depends on unknown setting "${c.id}"`);
   }
 }
 
@@ -209,10 +222,12 @@ export function defineSettings<const S extends readonly AnySetting[]>(spec: {
       return out as V;
     },
     isVisible(id, values) {
-      const when = byId.get(id)?.when;
-      if (!when) return true;
-      const current = (values as SettingValues)[when.id];
-      return typeof current !== 'object' && when.is.includes(current);
+      const setting = byId.get(id);
+      if (!setting) return true;
+      return conditionsOf(setting).every((when) => {
+        const current = (values as SettingValues)[when.id];
+        return typeof current !== 'object' && when.is.includes(current);
+      });
     },
   };
 }

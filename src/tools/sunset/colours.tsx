@@ -75,8 +75,8 @@ function DockSwatch({ index, color, locked, selected, onSelect }: { index: numbe
   );
 }
 
-/** Lock and remove buttons for the selected colour. */
-function ColourActions({ colourId, index }: { colourId: string; index: number }) {
+/** Lock and remove buttons for a palette colour. */
+export function ColourActions({ colourId, index, removable: allowRemove = true }: { colourId: string; index: number; removable?: boolean }) {
   const actions = useSunsetActions();
   const locked = useSunsetState((s) => s.locks.includes(colourLock(colourId)));
   const removable = useSunsetState((s) => canRemoveColour(s.design.data, colourId));
@@ -92,30 +92,33 @@ function ColourActions({ colourId, index }: { colourId: string; index: number })
       >
         {locked ? <LockIcon size={13} /> : <UnlockIcon size={13} />}
       </button>
-      <button
-        type="button"
-        className="pd-mini pd-mini--filled"
-        aria-label={`Remove colour ${index + 1}`}
-        title={removable ? 'Remove this colour and its points' : 'A design keeps at least two points'}
-        disabled={!removable}
-        onClick={() => actions.removeColour(colourId)}
-      >
-        <TrashIcon />
-      </button>
+      {allowRemove && (
+        <button
+          type="button"
+          className="pd-mini pd-mini--filled"
+          aria-label={`Remove colour ${index + 1}`}
+          title={removable ? 'Remove this colour with its points and stops' : 'A design keeps at least one colour'}
+          disabled={!removable}
+          onClick={() => actions.removeColour(colourId)}
+        >
+          <TrashIcon />
+        </button>
+      )}
     </span>
   );
 }
 
-export function ColoursDock({ compact = false }: { compact?: boolean }) {
+/**
+ * The palette tools both docks share: section shuffle, lock and reset, New palette, From image, the
+ * eyedropper (for the colour shown in the dock) and saved palettes.
+ */
+export function PaletteTools() {
   const actions = useSunsetActions();
-  const { colour, colourIndex, data } = useSelected();
-  const locks = useSunsetState((s) => s.locks);
+  const { colour, colourIndex } = useSelected();
   const [paletteOpen, setPaletteOpen] = useState(false);
   const [imageOpen, setImageOpen] = useState(false);
   const paletteButton = useRef<HTMLButtonElement>(null);
   const imageButton = useRef<HTMLButtonElement>(null);
-  const full = data.palette.length >= MAX_COLOURS || data.points.length >= MAX_POINTS;
-  const titleId = useId();
 
   const pick = async () => {
     const picked = await pickFromScreen();
@@ -126,6 +129,39 @@ export function ColoursDock({ compact = false }: { compact?: boolean }) {
     const r = button.current?.getBoundingClientRect();
     return { x: (r?.left ?? 200) - 40, y: (r?.top ?? 400) - 430 };
   };
+
+  return (
+    <>
+      <SectionTools sectionId="colours" label="Colours" />
+      <button ref={paletteButton} type="button" className="pd-btn" aria-expanded={paletteOpen} onClick={() => setPaletteOpen(!paletteOpen)}>
+        New palette
+      </button>
+      <button ref={imageButton} type="button" className="pd-btn" aria-expanded={imageOpen} onClick={() => setImageOpen(!imageOpen)}>
+        From image
+      </button>
+      {eyedropperSupported() && (
+        <button type="button" className="pd-icon-btn" aria-label={`Pick colour ${colourIndex + 1} from the screen`} title="Pick a colour from anywhere on the screen" onClick={() => void pick()}>
+          <EyedropperIcon />
+        </button>
+      )}
+      <SavedPalettes />
+      <FloatingPanel id="palette" title="New palette" width={320} open={paletteOpen} onClose={() => setPaletteOpen(false)} initial={nearButton(paletteButton)}>
+        <PaletteGenerator />
+      </FloatingPanel>
+      <FloatingPanel id="image" title="Colours from an image" open={imageOpen} onClose={() => setImageOpen(false)} initial={nearButton(imageButton)}>
+        <ImageColours />
+      </FloatingPanel>
+    </>
+  );
+}
+
+/** The Freeform colour dock: one swatch per palette colour, the selected colour, and the palette tools. */
+export function ColoursDock({ compact = false }: { compact?: boolean }) {
+  const actions = useSunsetActions();
+  const { colour, colourIndex, data } = useSelected();
+  const locks = useSunsetState((s) => s.locks);
+  const full = data.palette.length >= MAX_COLOURS || data.points.length >= MAX_POINTS;
+  const titleId = useId();
 
   return (
     <section className={`sunset-dock${compact ? ' sunset-dock--compact' : ''}`} aria-labelledby={titleId}>
@@ -163,26 +199,8 @@ export function ColoursDock({ compact = false }: { compact?: boolean }) {
         <ColourActions colourId={colour.id} index={colourIndex} />
       </div>
       <div className="sunset-dock-tools">
-        <SectionTools sectionId="colours" label="Colours" />
-        <button ref={paletteButton} type="button" className="pd-btn" aria-expanded={paletteOpen} onClick={() => setPaletteOpen(!paletteOpen)}>
-          New palette
-        </button>
-        <button ref={imageButton} type="button" className="pd-btn" aria-expanded={imageOpen} onClick={() => setImageOpen(!imageOpen)}>
-          From image
-        </button>
-        {eyedropperSupported() && (
-          <button type="button" className="pd-icon-btn" aria-label={`Pick colour ${colourIndex + 1} from the screen`} title="Pick a colour from anywhere on the screen" onClick={() => void pick()}>
-            <EyedropperIcon />
-          </button>
-        )}
-        <SavedPalettes />
+        <PaletteTools />
       </div>
-      <FloatingPanel id="palette" title="New palette" width={320} open={paletteOpen} onClose={() => setPaletteOpen(false)} initial={nearButton(paletteButton)}>
-        <PaletteGenerator />
-      </FloatingPanel>
-      <FloatingPanel id="image" title="Colours from an image" open={imageOpen} onClose={() => setImageOpen(false)} initial={nearButton(imageButton)}>
-        <ImageColours />
-      </FloatingPanel>
     </section>
   );
 }

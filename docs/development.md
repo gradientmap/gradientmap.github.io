@@ -100,6 +100,7 @@ The parts every tool builds on. `src/core` and `src/ui` never import from `src/t
 | `tiles.ts` | Plans export tiles (full-width strips, or a grid) with a margin so effects like blur join seamlessly. `sizeForRatio`. |
 | `effects.ts` | Starter effects: blur, vignette, grain. Finished in step 1.4. |
 | `image.ts` | Downscale and compare pixels, detect transparency, encode PNG/JPEG/WebP (no metadata is written). |
+| `warp.ts` | Warp for any generator: `warpSettings(section)` declares the Warp switch with amount, scale, direction and stretch; `withWarp(generator)` wraps a generator so it draws at positions pushed by looping noise. The generator's own `pd_generate` / `pd_value` is renamed with a `#define` and called from a wrapper, so generators need no changes. |
 | `quality.ts` | The speed test, the stored result (localStorage key `procedural-designs:quality`), override, re-test, and the limits per level. |
 
 Conventions every generator and effect follows:
@@ -139,11 +140,13 @@ Shared by every tool. Controls are built from the settings definition, so a tool
 | `theme.ts` | Auto (follow the system), Light or Dark, remembered on this device (localStorage `procedural-designs:theme`) and set as `<html data-theme>`. Call `initTheme()` before the first render. |
 | `editor.tsx` | `EditorProvider` hands the tool's store and settings to every control; `useDesign` reads from the store. Also holds shuffle strength and scope. A tool with its own design data (Sunset's palette and points) passes `data` hooks, so shuffle, lock-all and section reset include that data too. `useGesture` turns a drag into one undo step. |
 | `controls/ColorField.tsx` | Swatch with the browser's colour picker plus a hex box (Enter or leaving the box applies it). One picker session is one undo step. |
+| `controls/GradientBar.tsx` | The gradient bar with draggable stops: drag to move, double-click or double-tap to add, arrows/Home/End to move, Delete to remove, Escape to let go. `positionOnBar` and `overBar` let a tool drop things onto it (Sunset drops palette colours). |
+| `canvas/DirectionLayer.tsx` | A centre handle and a knob joined by a dashed line, for direction and size (Classic). A knob outside the canvas is drawn at the edge. Arrows move the focused handle. |
 | `controls/ValueSlider.tsx` | A plain slider for values that are not settings (a point's spread, shifting hues), with the same one-drag-one-step hooks. |
 | `canvas/PointLayer.tsx` | The on-canvas editor for colour points, laid over the preview. Drag to move (mouse, pen, touch), drag the ring's knob for spread, double-click or double-tap empty space to add, arrows to move (Shift for bigger steps), `[` `]` for spread, Delete to remove, Escape to let go. The ring uses the `cqmin` container unit, so it stays a circle at every ratio. Maths in `canvas/geometry.ts` (tested). |
 | `pick-colour.ts` | The eyedropper (shown only where the browser has one: desktop Chrome and Edge) and reading a picture the user opens, shrunk to 160 px on a hidden canvas. The picture never leaves the page and is never stored; only the colours taken from it are. |
 | `controls/SettingRow.tsx` | One row per setting: slider with exact value box (number), switch (toggle), buttons or dropdown (choice), swatch and hex box (colour), plus reset and lock. A drag, a held arrow key or one colour-picker session is one undo step. |
-| `controls/SectionPanel.tsx` | A whole section: title with shuffle, lock-all and reset buttons, then its rows. A toggle that other settings depend on becomes a card (Grain with its amount and size). Settings marked `advanced: true` wait behind "More settings". |
+| `controls/SectionPanel.tsx` | A whole section: title with shuffle, lock-all and reset buttons, then its rows. A toggle that other settings depend on becomes a card (Grain with its amount and size). Settings marked `advanced: true` wait behind "More settings". A setting's `when` can be one condition or a list (all must hold), so a setting can depend on the type and on a toggle at once. Settings marked `shuffleAlone` (Sunset's type) are skipped by "Shuffle everything" and change only when their own section is shuffled. |
 | `shell/EditorLayout.tsx` | The desktop and phone shells. Tools fill the slots: canvas, left panel, dock, inspector, phone tabs. |
 | `shell/TopBar.tsx`, `RatioPicker.tsx`, `QualityBadge.tsx`, `ThemeButton.tsx`, `UndoRedo.tsx` | Top bar parts. The ratio chip unfolds on click and folds 2.5 s after the pointer leaves; ratio changes are undoable; the quality badge shows Full or Simple, lets you override it and re-runs the speed test (on phones it also holds the theme choice). |
 | `shell/Shuffle.tsx` | Shuffle icon buttons for the top bar and the floating Shuffle window (scope, nudge–wild strength), phone action row, history strip placeholder. |
@@ -153,7 +156,7 @@ Shared by every tool. Controls are built from the settings definition, so a tool
 | `hooks.ts` | Ctrl+Z / Ctrl+Shift+Z (or Ctrl+Y) and Space to shuffle; text fields keep their own. |
 | `toast.tsx` | Short messages such as "Undone: Warp", read out by screen readers. `comingLater()` is used by placeholder buttons. |
 
-Placeholders for later steps (other types, presets, library, history, variations, adjustments) are real buttons that say which step brings them.
+Placeholders for later steps (Soft shape, library, history, variations, adjustments) are real buttons that say which step brings them.
 
 Accessibility rules the kit follows: real buttons, inputs and labels; icon buttons have names; text contrast at least 4.5:1 and control outlines (`--border-strong`) at least 3:1 in both themes; everything works by keyboard with a visible focus ring; per-setting reset and lock buttons appear on hover or keyboard focus on computers and are always shown on touch screens; a locked setting always shows its lock.
 
@@ -161,12 +164,16 @@ Accessibility rules the kit follows: real buttons, inputs and labels; icon butto
 
 | File | What it does |
 | --- | --- |
-| `design.ts` | Sunset's settings definition and design format (tool `sunset`, version 1). The design data is a palette (up to 8 colours, each with an id) and 2 to 8 points, each pointing at a palette colour, so several points can share one colour. Locks for single colours and points are stored as `colour:<id>` and `point:<id>`. `sunsetScene` turns a design into what the renderer draws. |
-| `edit.ts` | Every change to the palette and points as a pure function (add, remove, move, spread, recolour, apply a whole palette, section reset). A new point takes the colour the gradient already has at that spot. |
+| `design.ts` | Sunset's settings definition and design format (tool `sunset`, version 2). The `type` setting picks the generator (Freeform, Classic, Blobs, Flow; Soft shape comes in the second part of step 1.3) and each type's settings show only for it. The design data is a palette (up to 8 colours, each with an id), 2 to 8 points and 2 to 32 gradient stops; points and stops each point at a palette colour, so several can share one colour. Stops also have a place (0–1) and their own opacity. Version 1 designs get one evenly spaced stop per palette colour. Locks for single colours and points are stored as `colour:<id>` and `point:<id>`. `sunsetScene` turns a design into what the renderer draws. |
+| `edit.ts` | Every change to the palette, points and stops as a pure function (add, remove, move, spread, recolour, even spacing, reverse, apply a whole palette, section reset). A new point or stop takes the colour the picture or bar already has there. A colour stays while any point or stop uses it; removing a colour switches its points and stops to the nearest other colour. |
+| `types/classic.ts`, `types/blobs.ts`, `types/flow.ts` | The Classic (linear, radial, conic, diamond along the stops), Blobs (seeded soft blobs through the gradient map) and Flow (domain-warped noise through the gradient map) generators, each with a CPU copy of its maths for the tests. Every type is wrapped with warp in `design.ts`. |
+| `presets.ts` | The built-in presets (4 Freeform, 3 Classic, 2 Blobs, 4 Flow). Each is a whole design with a fixed seed, kept in the library as a read-only item; picking one keeps the current ratio and is one undo step. |
+| `gradient.tsx` | The gradient dock for Classic, Blobs and Flow: the bar, Even spacing, Reverse, the selected stop's colour, place and opacity, and palette chips that can be clicked (recolour the selected stop) or dragged onto the bar (new stop). |
+| `fields.tsx` | Small shared fields (the percentage box). |
 | `shuffle.ts` | Shuffle for the palette (a random harmony, locked colours kept) and the points (new places and spreads, locked points kept), from nudge to wild. |
 | `context.tsx` | The selected point or colour, and the actions the panels call (each one undo step). |
 | `colours.tsx` | The colour dock: swatches, hex and picker, eyedropper, lock and remove, the palette generator window, From image, and saved palettes (in the library, on this device only). |
-| `panels.tsx` | Type picker, canvas with the point editor, the point inspector, and the shape and effects sections. |
+| `panels.tsx` | Type picker with presets, the canvas with the right on-canvas editor for the type (points for Freeform, centre and direction handles for Classic), the dock for the type, the point inspector, and the shape and effects sections. |
 
 The old demo autosave (`sunset-demo:autosave`) is deleted on start.
 

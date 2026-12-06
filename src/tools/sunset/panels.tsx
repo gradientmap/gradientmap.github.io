@@ -1,15 +1,16 @@
 /**
- * Sunset's panels for the editor shell: the type picker, the canvas with its colour points, and the
- * inspector (selected point, then Shape, Effects and Adjust). The Colours dock is in colours.tsx.
+ * Sunset's panels for the editor shell: the type picker with presets, the canvas with the current type's
+ * handles, the inspector (selected point for Freeform, then Shape, Effects and Adjust) and the Colours dock
+ * the current type uses (colours.tsx for Freeform points, gradient.tsx for the gradient bar).
  */
-import { useId, useState, type KeyboardEvent } from 'react';
+import { useId, useState } from 'react';
 import { oklchToHex } from '../../core/color.ts';
 import { sizeForRatio } from '../../core/render/tiles.ts';
 import type { QualityLevel } from '../../core/settings.ts';
 import type { Renderer } from '../../core/render/renderer.ts';
+import { DirectionLayer } from '../../ui/canvas/DirectionLayer.tsx';
 import { PointLayer, type CanvasHandle } from '../../ui/canvas/PointLayer.tsx';
 import { ColorField } from '../../ui/controls/ColorField.tsx';
-import { parseNumber } from '../../ui/controls/format.ts';
 import { SectionPanel } from '../../ui/controls/SectionPanel.tsx';
 import { ValueSlider } from '../../ui/controls/ValueSlider.tsx';
 import { PHONE_QUERY, useMediaQuery } from '../../ui/hooks.ts';
@@ -18,17 +19,22 @@ import { CanvasStage, PreviewCanvas } from '../../ui/shell/CanvasStage.tsx';
 import { ratioLabel } from '../../ui/shell/RatioPicker.tsx';
 import { Tabs } from '../../ui/Tabs.tsx';
 import { comingLater } from '../../ui/toast.tsx';
+import { ColoursDock } from './colours.tsx';
 import { useSelected, useSunset, useSunsetActions, useSunsetState } from './context.tsx';
-import { MAX_POINTS, pointLock, SPREAD_MAX, SPREAD_MIN, sunsetScene } from './design.ts';
+import { MAX_POINTS, pointLock, SPREAD_MAX, SPREAD_MIN, SUNSET_TYPES, sunsetScene, usesStops, type SunsetType, type SunsetValues } from './design.ts';
 import { canAddPoint, canRemovePoint } from './edit.ts';
+import { PercentField } from './fields.tsx';
+import { GradientDock } from './gradient.tsx';
+import { presetsFor } from './presets.ts';
+import { classicFromKnob, classicKnob } from './types/classic.ts';
 
 /** Ring radius at spread 1 on the canvas, in units of the shorter side. */
 const RING_UNIT = 0.16;
 /** Caption size: the longest side used to describe the canvas, as in the mockup (1080 × 1920). */
 const CAPTION_SIDE = 1920;
 
-/** The five gradient types with the mockup's mini previews. Freeform is live; the others arrive in step 1.3. */
-const TYPES = [
+/** The mockup's mini previews for each type tile. Soft shape arrives in the second part of step 1.3. */
+const TILES: readonly { id: SunsetType | 'soft'; label: string; preview: string }[] = [
   { id: 'classic', label: 'Classic', preview: 'linear-gradient(160deg, #5B2A86, #E8456B 55%, #FFC93C)' },
   {
     id: 'freeform',
@@ -45,36 +51,44 @@ const TYPES = [
   { id: 'soft', label: 'Soft shape', preview: 'radial-gradient(ellipse 32% 62% at 50% 55%, #FFC93C, #E8456B 55%, rgba(232,69,107,0) 80%), #4B3FD8' },
 ];
 
-const PRESETS = ['Dusk', 'Peach glow', 'Neon night', 'Pastel'];
+const typeLabel = (type: string) => SUNSET_TYPES.find((t) => t.value === type)?.label ?? type;
 
 export function TypePicker({ headingLevel = 2 }: { headingLevel?: 2 | 3 }) {
+  const actions = useSunsetActions();
+  const type = useSunsetState((s) => s.design.settings.type);
   const Heading = headingLevel === 2 ? 'h2' : 'h3';
+  const presets = presetsFor(type);
   return (
     <>
       <div className="sunset-group">
         <Heading className="pd-panel-title">Gradient type</Heading>
         <div className="pd-tiles">
-          {TYPES.map((t) => (
+          {TILES.map((t) => (
             <button
               key={t.id}
               type="button"
               className="pd-tile"
-              aria-pressed={t.id === 'freeform'}
-              onClick={() => t.id !== 'freeform' && comingLater(t.label, '1.3')}
+              aria-pressed={t.id === type}
+              onClick={() => (t.id === 'soft' ? comingLater('Soft shape', '1.3 (second part)') : actions.setType(t.id))}
             >
               <span className="pd-tile-preview" aria-hidden="true" style={{ background: t.preview }} />
               {t.label}
             </button>
           ))}
         </div>
-        <p className="pd-placeholder">Freeform is ready. Classic, Blobs, Flow and Soft shape arrive in step 1.3.</p>
       </div>
       <div className="sunset-group">
-        <Heading className="pd-panel-title">Freeform presets</Heading>
+        <Heading className="pd-panel-title">{typeLabel(type)} presets</Heading>
         <div className="pd-chips">
-          {PRESETS.map((p) => (
-            <button key={p} type="button" className="pd-chip" onClick={() => comingLater('Presets', '1.3')}>
-              {p}
+          {presets.map((p) => (
+            <button
+              key={p.id}
+              type="button"
+              className="pd-chip"
+              title={`Open the ${p.name} preset. Your ratio stays; Undo brings your design back.`}
+              onClick={() => actions.applyPreset(p.design, p.name)}
+            >
+              {p.name}
             </button>
           ))}
         </div>
@@ -103,28 +117,87 @@ export function LeftPanel() {
   );
 }
 
+/** The Colours dock the current type uses: colour points for Freeform, the gradient bar for the others. */
+export function SunsetDock({ compact = false }: { compact?: boolean }) {
+  const type = useSunsetState((s) => s.design.settings.type);
+  return usesStops(type) ? <GradientDock compact={compact} /> : <ColoursDock compact={compact} />;
+}
+
 // ---------- Canvas ----------
 
-export function SunsetCanvas({ ready, quality, onRenderer }: { ready: boolean; quality: QualityLevel; onRenderer: (r: Renderer | null) => void }) {
+/** Classic's centre and end handles. */
+function ClassicHandles({ hidden }: { hidden: boolean }) {
+  const { store } = useSunset();
+  const settings = useSunsetState((s) => s.design.settings);
+  const ratio = useSunsetState((s) => s.design.ratio);
+  const knob = classicKnob(settings, ratio);
+  const set = (values: Partial<SunsetValues>, label: string) =>
+    store.getState().change(label, (d) => {
+      const changed = (Object.keys(values) as (keyof SunsetValues)[]).some((k) => d.settings[k] !== values[k]);
+      return changed ? { ...d, settings: { ...d.settings, ...values } as SunsetValues } : d;
+    });
+  const round = (v: number) => Math.round(v * 1000) / 1000;
+  const conic = settings.classicShape === 'conic';
+  return (
+    <DirectionLayer
+      centre={{ x: settings.classicCenterX, y: settings.classicCenterY }}
+      knob={knob}
+      hidden={hidden}
+      centreLabel={`Gradient centre, ${Math.round(settings.classicCenterX * 100)}% across, ${Math.round(settings.classicCenterY * 100)}% down`}
+      knobLabel={
+        conic
+          ? `Gradient start, ${Math.round(settings.classicAngle)}°`
+          : `Gradient end: angle ${Math.round(settings.classicAngle)}°, size ${Math.round(settings.classicScale * 100)}%`
+      }
+      knobStep={conic ? 'Angle' : 'Angle and size'}
+      onCentre={(spot) => set({ classicCenterX: round(spot.x), classicCenterY: round(spot.y) }, 'Move centre')}
+      onKnob={(spot) => set(classicFromKnob(settings, spot, ratio), conic ? 'Angle' : 'Angle and size')}
+    />
+  );
+}
+
+function FreeformPoints({ hidden }: { hidden: boolean }) {
   const { selection, selectPoint } = useSunset();
   const actions = useSunsetActions();
-  const design = useSunsetState((s) => s.design);
+  const data = useSunsetState((s) => s.design.data);
   const locks = useSunsetState((s) => s.locks);
-  const touch = useMediaQuery('(pointer: coarse)');
-  const phone = useMediaQuery(PHONE_QUERY);
-  const [hidden, setHidden] = useState(false);
-  const scene = sunsetScene(design, quality);
-  const caption = sizeForRatio(design.ratio, CAPTION_SIDE);
-  const { palette, points } = design.data;
-
+  const { palette, points } = data;
   const handles: CanvasHandle[] = points.map((p, i) => {
     const colour = palette.find((c) => c.id === p.colorId) ?? palette[0];
     const hex = oklchToHex(colour.color);
     return { id: p.id, x: p.x, y: p.y, spread: p.spread, color: hex, label: `Point ${i + 1}, ${hex.toUpperCase()}`, locked: locks.includes(pointLock(p.id)) };
   });
-
   const full = points.length >= MAX_POINTS;
-  const hint = full ? 'up to 8 points' : `${touch ? 'double-tap' : 'double-click'} empty space to add a point`;
+  return (
+    <PointLayer
+      handles={handles}
+      selectedId={selection.pointId}
+      onSelect={selectPoint}
+      onMove={actions.movePoint}
+      onSpread={actions.setSpread}
+      onAdd={full ? undefined : (spot) => void actions.addPointAt(spot)}
+      onRemove={actions.removePoint}
+      spreadRange={[SPREAD_MIN, SPREAD_MAX]}
+      ringUnit={RING_UNIT}
+      hidden={hidden}
+    />
+  );
+}
+
+export function SunsetCanvas({ ready, quality, onRenderer }: { ready: boolean; quality: QualityLevel; onRenderer: (r: Renderer | null) => void }) {
+  const design = useSunsetState((s) => s.design);
+  const touch = useMediaQuery('(pointer: coarse)');
+  const phone = useMediaQuery(PHONE_QUERY);
+  const [hidden, setHidden] = useState(false);
+  const scene = sunsetScene(design, quality);
+  const caption = sizeForRatio(design.ratio, CAPTION_SIDE);
+  const type = design.settings.type;
+  const hasHandles = type === 'freeform' || type === 'classic';
+  const handleWord = type === 'freeform' ? 'points' : 'handles';
+
+  let hint = '';
+  if (type === 'freeform') hint = design.data.points.length >= MAX_POINTS ? 'up to 8 points' : `${touch ? 'double-tap' : 'double-click'} empty space to add a point`;
+  else if (type === 'classic') hint = 'drag the centre, or the end for angle and size';
 
   return (
     <CanvasStage
@@ -132,60 +205,23 @@ export function SunsetCanvas({ ready, quality, onRenderer }: { ready: boolean; q
       caption={
         <>
           {caption.width} × {caption.height} · {ratioLabel(design.ratio)}
-          {!phone && <> · {hint}</>}
-          <button type="button" className="pd-link sunset-hide" aria-pressed={hidden} onClick={() => setHidden(!hidden)}>
-            {hidden ? 'Show points' : 'Hide points'}
-          </button>
+          {!phone && hint && <> · {hint}</>}
+          {hasHandles && (
+            <button type="button" className="pd-link sunset-hide" aria-pressed={hidden} onClick={() => setHidden(!hidden)}>
+              {hidden ? `Show ${handleWord}` : `Hide ${handleWord}`}
+            </button>
+          )}
         </>
       }
     >
       {ready && <PreviewCanvas scene={scene} ratio={design.ratio} quality={quality} label="Gradient preview" onRenderer={onRenderer} />}
-      {ready && (
-        <PointLayer
-          handles={handles}
-          selectedId={selection.pointId}
-          onSelect={selectPoint}
-          onMove={actions.movePoint}
-          onSpread={actions.setSpread}
-          onAdd={full ? undefined : (spot) => void actions.addPointAt(spot)}
-          onRemove={actions.removePoint}
-          spreadRange={[SPREAD_MIN, SPREAD_MAX]}
-          ringUnit={RING_UNIT}
-          hidden={hidden}
-        />
-      )}
+      {ready && type === 'freeform' && <FreeformPoints hidden={hidden} />}
+      {ready && type === 'classic' && <ClassicHandles hidden={hidden} />}
     </CanvasStage>
   );
 }
 
 // ---------- Inspector ----------
-
-/** A percentage box for X or Y: type a number, or use the up and down arrows (Shift for 10). */
-function PercentField({ label, value, onChange }: { label: string; value: number; onChange: (v: number) => void }) {
-  const id = useId();
-  const [draft, setDraft] = useState<string | null>(null);
-  const shown = `${Math.round(value * 1000) / 10}%`;
-  const commit = () => {
-    const parsed = draft === null ? null : parseNumber(draft);
-    if (parsed !== null) onChange(parsed / 100);
-    setDraft(null);
-  };
-  const onKey = (e: KeyboardEvent<HTMLInputElement>) => {
-    if (e.key === 'Enter') commit();
-    else if (e.key === 'Escape') setDraft(null);
-    else if (e.key === 'ArrowUp' || e.key === 'ArrowDown') {
-      e.preventDefault();
-      setDraft(null);
-      onChange(value + (e.shiftKey ? 0.1 : 0.01) * (e.key === 'ArrowUp' ? 1 : -1));
-    }
-  };
-  return (
-    <label className="sunset-field" htmlFor={id}>
-      <span className="pd-small pd-quiet">{label}</span>
-      <input id={id} className="pd-value sunset-percent" type="text" inputMode="decimal" value={draft ?? shown} onFocus={(e) => e.target.select()} onChange={(e) => setDraft(e.target.value)} onBlur={commit} onKeyDown={onKey} />
-    </label>
-  );
-}
 
 export function PointPanel({ headingLevel = 2 }: { headingLevel?: 2 | 3 }) {
   const actions = useSunsetActions();
@@ -205,12 +241,7 @@ export function PointPanel({ headingLevel = 2 }: { headingLevel?: 2 | 3 }) {
         <p className="pd-small pd-quiet">
           Select a point on the canvas to change its colour, place and spread. Double-click (or double-tap) empty space to add one; a design holds 2 to 8 points.
         </p>
-        <button
-          type="button"
-          className="pd-btn"
-          disabled={!canAddPoint(data)}
-          onClick={() => void actions.addColour()}
-        >
+        <button type="button" className="pd-btn" disabled={!canAddPoint(data)} onClick={() => void actions.addColour()}>
           Add a point
         </button>
       </section>
@@ -267,28 +298,20 @@ export function PointPanel({ headingLevel = 2 }: { headingLevel?: 2 | 3 }) {
           format={(v) => `${Math.round(v * 100)}%`}
           onChange={(v) => actions.setSpread(point.id, v)}
         />
-        <button
-          type="button"
-          className="pd-mini"
-          aria-label="Reset spread"
-          title="Back to 100%"
-          hidden={point.spread === 1}
-          onClick={() => actions.setSpread(point.id, 1)}
-        >
+        <button type="button" className="pd-mini" aria-label="Reset spread" title="Back to 100%" hidden={point.spread === 1} onClick={() => actions.setSpread(point.id, 1)}>
           <ResetIcon size={13} />
         </button>
       </div>
-      {data.points.filter((p) => p.colorId === colour.id).length > 1 && (
-        <p className="pd-small pd-quiet">Other points use this colour too; changing it changes them all.</p>
-      )}
+      {data.points.filter((p) => p.colorId === colour.id).length > 1 && <p className="pd-small pd-quiet">Other points use this colour too; changing it changes them all.</p>}
     </section>
   );
 }
 
 export function Inspector() {
+  const type = useSunsetState((s) => s.design.settings.type);
   return (
     <>
-      <PointPanel />
+      {type === 'freeform' && <PointPanel />}
       <SectionPanel sectionId="shape" headingLevel={2} />
       <SectionPanel sectionId="effects" headingLevel={2} />
       <div className="pd-section sunset-adjust">

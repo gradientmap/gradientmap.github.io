@@ -78,7 +78,8 @@ export function EditorProvider<V extends SettingValues, Data>(props: {
   const value = useMemo<EditorContextValue>(() => {
     const shuffle = (ids?: readonly string[], label = 'Shuffle', sectionId?: string) => {
       const all = ids === undefined;
-      const chosen = ids ?? settings.list.map((s) => s.id);
+      // "Everything" leaves out settings that are shuffled only on their own (Sunset's gradient type).
+      const chosen = ids ?? settings.list.filter((s) => !s.shuffleAlone).map((s) => s.id);
       const scope = all ? 'all' : sectionId;
       const { locks, change, design } = store.getState();
       const random = mulberry32(randomSeed());

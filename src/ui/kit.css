@@ -1641,3 +1641,150 @@
 .pd-points:focus {
   outline: none;
 }
+
+/* Gradient bar with draggable stops (GradientBar.tsx): the gradient map dock and Classic's stops. */
+.pd-gbar {
+  --stop-hit: 28px;
+  position: relative;
+  padding-bottom: calc(var(--stop-hit) + 2px);
+  touch-action: none;
+  -webkit-user-select: none;
+  user-select: none;
+  outline: none;
+}
+
+@media (pointer: coarse) {
+  .pd-gbar {
+    --stop-hit: 44px;
+  }
+}
+
+.pd-gbar-track {
+  position: relative;
+  height: 36px;
+  border-radius: 8px;
+  overflow: hidden;
+  cursor: copy;
+  /* A checkerboard under the gradient, so transparent stops show. */
+  background-color: #ffffff;
+  background-image:
+    linear-gradient(45deg, #d4d4d8 25%, transparent 25%, transparent 75%, #d4d4d8 75%),
+    linear-gradient(45deg, #d4d4d8 25%, transparent 25%, transparent 75%, #d4d4d8 75%);
+  background-size: 12px 12px;
+  background-position:
+    0 0,
+    6px 6px;
+  box-shadow: inset 0 0 0 1px rgb(0 0 0 / 0.08);
+}
+
+.pd-gbar-fill {
+  position: absolute;
+  inset: 0;
+  box-shadow: inset 0 0 0 1px rgb(0 0 0 / 0.08);
+  border-radius: inherit;
+}
+
+.pd-gbar-stops {
+  position: absolute;
+  left: 0;
+  right: 0;
+  top: 38px;
+  height: var(--stop-hit);
+}
+
+.pd-gbar-stop {
+  position: absolute;
+  top: 0;
+  width: var(--stop-hit);
+  height: var(--stop-hit);
+  margin-left: calc(var(--stop-hit) / -2);
+  padding: 0;
+  border: 0;
+  background: transparent;
+  cursor: grab;
+  touch-action: none;
+}
+
+.pd-gbar-stop::before {
+  content: '';
+  position: absolute;
+  left: 50%;
+  top: 3px;
+  width: 20px;
+  height: 20px;
+  margin-left: -10px;
+  border: 2px solid #ffffff;
+  border-radius: 50%;
+  background: var(--dot);
+  box-shadow: 0 2px 6px rgb(0 0 0 / 0.3);
+  box-sizing: border-box;
+}
+
+.pd-gbar-stop:active {
+  cursor: grabbing;
+}
+
+/* Selected: an accent ring, as in the mockup. */
+.pd-gbar-stop[aria-pressed='true'] {
+  z-index: 1;
+}
+
+.pd-gbar-stop[aria-pressed='true']::before {
+  box-shadow:
+    0 0 0 3px var(--accent),
+    0 2px 6px rgb(0 0 0 / 0.3);
+}
+
+.pd-gbar-stop:focus-visible {
+  outline: none;
+}
+
+.pd-gbar-stop:focus-visible::before {
+  outline: 2px solid var(--text);
+  outline-offset: 4px;
+}
+
+/* Centre and direction handles (DirectionLayer.tsx), on top of .pd-points. */
+.pd-direction-line {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  overflow: visible;
+  pointer-events: none;
+}
+
+.pd-direction-line line {
+  stroke: #ffffff;
+  stroke-width: 2;
+  stroke-dasharray: 5 4;
+  filter: drop-shadow(0 1px 2px rgb(0 0 0 / 0.5));
+}
+
+.pd-direction-dot {
+  width: 18px;
+  height: 18px;
+  border: 2px solid #ffffff;
+  border-radius: 50%;
+  background: rgb(0 0 0 / 0.25);
+  box-shadow: 0 2px 8px rgb(0 0 0 / 0.4);
+  box-sizing: border-box;
+}
+
+.pd-direction-knob .pd-direction-dot {
+  width: 14px;
+  height: 14px;
+  background: #ffffff;
+}
+
+.pd-direction-centre:focus-visible,
+.pd-direction-knob:focus-visible {
+  outline: none;
+}
+
+.pd-direction-centre:focus-visible .pd-direction-dot,
+.pd-direction-knob:focus-visible .pd-direction-dot {
+  box-shadow:
+    0 0 0 3px var(--accent),
+    0 2px 8px rgb(0 0 0 / 0.4);
+}

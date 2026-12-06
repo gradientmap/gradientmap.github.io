@@ -7,7 +7,7 @@ import { useId, useState, type ReactNode } from 'react';
 import type { AnySetting } from '../../core/settings.ts';
 import { useDesign, useEditor } from '../editor.tsx';
 import { LockIcon, ResetIcon, ShuffleIcon, UnlockIcon } from '../icons.tsx';
-import { cardParents, shortLabel } from './format.ts';
+import { cardOf, cardParents, shortLabel } from './format.ts';
 import { SettingRow } from './SettingRow.tsx';
 
 export function SectionTools({ sectionId, label }: { sectionId: string; label: string }) {
@@ -81,14 +81,14 @@ export function SectionPanel({
   const list = settings.inSection(sectionId);
   const parents = cardParents(list);
   const shown = (s: AnySetting) => (more || !s.advanced) && settings.isVisible(s.id, values);
-  const top = list.filter((s) => !(s.when && parents.has(s.when.id)));
+  const top = list.filter((s) => cardOf(s, parents) === undefined);
   const hasAdvanced = list.some((s) => s.advanced);
   const onCount = [...parents].filter((id) => values[id] === true).length;
   const Heading = headingLevel === 2 ? 'h2' : 'h3';
 
   const renderSetting = (s: AnySetting) => {
     if (parents.has(s.id)) {
-      const inside = list.filter((c) => c.when?.id === s.id && shown(c));
+      const inside = list.filter((c) => cardOf(c, parents) === s.id && shown(c));
       return (
         <div key={s.id} className={`pd-card${values[s.id] ? ' is-on' : ''}`}>
           <SettingRow setting={s} variant="card-head" />

@@ -1,26 +1,37 @@
 /**
- * Changes to Sunset's palette and points. Pure functions: each takes the data and returns new data (or
- * the same object when nothing changes, so the store makes no undo step). The interface calls them
- * through the store, so every change is undoable (engine rule 3).
+ * Changes to Sunset's palette, points and gradient stops. Pure functions: each takes the data and returns
+ * new data (or the same object when nothing changes, so the store makes no undo step). The interface calls
+ * them through the store, so every change is undoable (engine rule 3).
+ *
+ * Points and stops both use palette colours by id. A palette colour stays while any point or stop uses it.
  */
 import type { Oklch } from '../../core/color.ts';
 import type { Ratio } from '../../core/design.ts';
+import { sampleGradient } from '../../core/render/gradient.ts';
 import {
   DEFAULT_LAYOUT,
   defaultData,
   MAX_COLOURS,
   MAX_POINTS,
+  MAX_STOPS,
   MIN_POINTS,
+  MIN_STOPS,
   resolvePoints,
+  resolveStops,
+  sortStops,
   SPREAD_MAX,
   SPREAD_MIN,
+  stopsFromPalette,
   type PaletteColour,
   type SunsetData,
   type SunsetPoint,
+  type SunsetStop,
 } from './design.ts';
 import { softCellsColorAt } from './freeform/points.ts';
 
 const clamp = (v: number, min: number, max: number) => Math.min(max, Math.max(min, v));
+/** Stop positions are kept to 0.01 % so typed and dragged values stay tidy. */
+const tidy = (v: number) => Math.round(clamp(v, 0, 1) * 1e4) / 1e4;
 
 /** Canvas size in distance units (the shorter side is 1). */
 export const ratioUnits = (ratio: Ratio): [number, number] => {
@@ -58,9 +69,15 @@ export function emptiestSpot(points: readonly Pick<SunsetPoint, 'x' | 'y'>[], ra
   return best;
 }
 
-/** The colour the gradient already has at a spot. */
+/** The colour the Freeform gradient already has at a spot. */
 export function colourAt(data: SunsetData, spot: { x: number; y: number }, softness: number, ratio: Ratio): Oklch {
   return softCellsColorAt(spot, resolvePoints(data), softness, ratioUnits(ratio));
+}
+
+/** The colour the gradient bar has at a position (without stop opacity). */
+export function colourOnBar(data: SunsetData, position: number): Oklch {
+  const solid = resolveStops({ palette: data.palette, stops: data.stops.map((s) => ({ ...s, opacity: 1 })) });
+  return sampleGradient(solid, position);
 }
 
 const labDistance = (a: Oklch, b: Oklch) => {
@@ -69,8 +86,23 @@ const labDistance = (a: Oklch, b: Oklch) => {
   return Math.hypot(a.l - b.l, a.c * Math.cos(ha) - b.c * Math.cos(hb), a.c * Math.sin(ha) - b.c * Math.sin(hb));
 };
 
+/** The palette colour closest to a colour. */
+const nearestColour = (palette: readonly PaletteColour[], color: Oklch) =>
+  palette.reduce((best, c) => (labDistance(c.color, color) < labDistance(best.color, color) ? c : best));
+
+/** A palette colour for a new point or stop: a colour of its own while the palette has room, else the closest. */
+function colourFor(palette: readonly PaletteColour[], color: Oklch): { palette: readonly PaletteColour[]; colorId: string } {
+  if (palette.length < MAX_COLOURS) {
+    const colorId = nextId('c', palette.map((c) => c.id));
+    return { palette: [...palette, { id: colorId, color }], colorId };
+  }
+  return { palette, colorId: nearestColour(palette, color).id };
+}
+
 export const canAddPoint = (data: SunsetData) => data.points.length < MAX_POINTS;
 export const canRemovePoint = (data: SunsetData) => data.points.length > MIN_POINTS;
+export const canAddStop = (data: SunsetData) => data.stops.length < MAX_STOPS;
+export const canRemoveStop = (data: SunsetData) => data.stops.length > MIN_STOPS;
 
 /**
  * Adds a point at a spot with the given colour. It gets a palette colour of its own while the palette
@@ -78,44 +110,63 @@ export const canRemovePoint = (data: SunsetData) => data.points.length > MIN_POI
  */
 export function addPoint(data: SunsetData, spot: { x: number; y: number }, color: Oklch): { data: SunsetData; pointId: string } | null {
   if (!canAddPoint(data)) return null;
-  let palette = data.palette;
-  let colorId: string;
-  if (palette.length < MAX_COLOURS) {
-    colorId = nextId('c', palette.map((c) => c.id));
-    palette = [...palette, { id: colorId, color }];
-  } else {
-    colorId = palette.reduce((best, c) => (labDistance(c.color, color) < labDistance(best.color, color) ? c : best)).id;
-  }
+  const { palette, colorId } = colourFor(data.palette, color);
   const pointId = nextId('p', data.points.map((p) => p.id));
   const point: SunsetPoint = { id: pointId, x: clamp(spot.x, 0, 1), y: clamp(spot.y, 0, 1), spread: 1, colorId };
-  return { data: { palette, points: [...data.points, point] }, pointId };
+  return { data: { ...data, palette, points: [...data.points, point] }, pointId };
 }
 
-/** Removes palette colours that no point uses any more (the palette always keeps at least one). */
-function dropUnused(palette: readonly PaletteColour[], points: readonly SunsetPoint[], only: readonly string[]): readonly PaletteColour[] {
-  const used = new Set(points.map((p) => p.colorId));
-  const kept = palette.filter((c) => used.has(c.id) || !only.includes(c.id));
-  return kept.length > 0 ? kept : palette.slice(0, 1);
+/** Removes the listed palette colours when no point or stop uses them any more (at least one colour stays). */
+function dropUnused(data: SunsetData, only: readonly string[]): SunsetData {
+  const used = new Set([...data.points.map((p) => p.colorId), ...data.stops.map((s) => s.colorId)]);
+  const kept = data.palette.filter((c) => used.has(c.id) || !only.includes(c.id));
+  const palette = kept.length > 0 ? kept : data.palette.slice(0, 1);
+  return palette.length === data.palette.length ? data : { ...data, palette };
 }
 
-/** Removes a point, and its colour when no other point uses it. Never goes below two points. */
+/** Removes a point, and its colour when nothing else uses it. Never goes below two points. */
 export function removePoint(data: SunsetData, id: string): SunsetData {
   const point = data.points.find((p) => p.id === id);
   if (!point || !canRemovePoint(data)) return data;
-  const points = data.points.filter((p) => p.id !== id);
-  return { palette: dropUnused(data.palette, points, [point.colorId]), points };
+  return dropUnused({ ...data, points: data.points.filter((p) => p.id !== id) }, [point.colorId]);
 }
 
-/** True when a palette colour can be removed: at least one colour and two points must stay. */
+/** True when a palette colour can be removed: the palette always keeps at least one colour. */
 export function canRemoveColour(data: SunsetData, colorId: string): boolean {
-  if (data.palette.length <= 1 || !data.palette.some((c) => c.id === colorId)) return false;
-  return data.points.filter((p) => p.colorId !== colorId).length >= MIN_POINTS;
+  return data.palette.length > 1 && data.palette.some((c) => c.id === colorId);
 }
 
-/** Removes a palette colour together with the points that use it. */
+/**
+ * Drops the items that use a colour, except as many as are needed to keep `min` items: those switch to
+ * the replacement colour instead.
+ */
+function withoutColour<T extends { colorId: string }>(items: readonly T[], colorId: string, min: number, replacement: string): T[] {
+  let keepUsing = Math.max(0, min - items.filter((i) => i.colorId !== colorId).length);
+  const out: T[] = [];
+  for (const item of items) {
+    if (item.colorId !== colorId) out.push(item);
+    else if (keepUsing > 0) {
+      keepUsing--;
+      out.push({ ...item, colorId: replacement });
+    }
+  }
+  return out;
+}
+
+/**
+ * Removes a palette colour together with the points and stops that use it. Where that would leave fewer
+ * than two points or two stops, the remaining ones switch to the closest other colour instead.
+ */
 export function removeColour(data: SunsetData, colorId: string): SunsetData {
-  if (!canRemoveColour(data, colorId)) return data;
-  return { palette: data.palette.filter((c) => c.id !== colorId), points: data.points.filter((p) => p.colorId !== colorId) };
+  const removed = data.palette.find((c) => c.id === colorId);
+  if (!removed || !canRemoveColour(data, colorId)) return data;
+  const palette = data.palette.filter((c) => c.id !== colorId);
+  const replacement = nearestColour(palette, removed.color).id;
+  return {
+    palette,
+    points: withoutColour(data.points, colorId, MIN_POINTS, replacement),
+    stops: withoutColour(data.stops, colorId, MIN_STOPS, replacement),
+  };
 }
 
 /** Moves a point or changes its spread. Values are kept in range. */
@@ -136,7 +187,7 @@ export function updatePoint(data: SunsetData, id: string, change: Partial<Pick<S
   return changed ? { ...data, points } : data;
 }
 
-/** Changes one palette colour (every point using it follows). */
+/** Changes one palette colour (every point and stop using it follows). */
 export function setColour(data: SunsetData, colorId: string, color: Oklch): SunsetData {
   const current = data.palette.find((c) => c.id === colorId);
   if (!current || JSON.stringify(current.color) === JSON.stringify(color)) return data;
@@ -155,11 +206,26 @@ export function setPaletteColours(data: SunsetData, colors: readonly Oklch[]): S
   return changed ? { ...data, palette } : data;
 }
 
+/** The middle of the widest gap between neighbouring stops (or an end, if that gap is wider). */
+export function widestGap(stops: readonly Pick<SunsetStop, 'position'>[]): number {
+  const sorted = [...stops.map((s) => s.position)].sort((a, b) => a - b);
+  if (sorted.length === 0) return 0.5;
+  let best = { size: sorted[0], at: 0 };
+  const end = 1 - sorted[sorted.length - 1];
+  if (end > best.size) best = { size: end, at: 1 };
+  for (let i = 0; i + 1 < sorted.length; i++) {
+    const size = sorted[i + 1] - sorted[i];
+    if (size > best.size) best = { size, at: (sorted[i] + sorted[i + 1]) / 2 };
+  }
+  return tidy(best.at);
+}
+
 /**
  * Puts a whole new list of colours on the palette (from a picture or a saved palette). Locked colours stay
  * where they are; the free ones take the new colour at the same place in the list (so applying a palette
  * saved from this design gives the same colours back). Extra colours are added, each with a new point in
- * the emptiest spot; free colours left over are removed and their points take the remaining colours in turn.
+ * the emptiest spot and a new stop in the widest gap; free colours left over are removed, and their points
+ * and stops take the remaining colours in turn.
  */
 export function applyColours(data: SunsetData, incoming: readonly Oklch[], lockedIds: ReadonlySet<string>, ratio: Ratio): SunsetData {
   if (incoming.length === 0) return data;
@@ -178,13 +244,82 @@ export function applyColours(data: SunsetData, incoming: readonly Oklch[], locke
   }
   const ids = new Set(palette.map((c) => c.id));
   let points: SunsetPoint[] = data.points.map((p, i) => (ids.has(p.colorId) ? p : { ...p, colorId: palette[i % palette.length].id }));
+  let stops: SunsetStop[] = data.stops.map((s, i) => (ids.has(s.colorId) ? s : { ...s, colorId: palette[i % palette.length].id }));
   for (const colorId of added) {
-    if (points.length >= MAX_POINTS) break;
-    const spot = emptiestSpot(points, ratio);
-    points = [...points, { id: nextId('p', points.map((p) => p.id)), x: spot.x, y: spot.y, spread: 1, colorId }];
+    if (points.length < MAX_POINTS) {
+      const spot = emptiestSpot(points, ratio);
+      points = [...points, { id: nextId('p', points.map((p) => p.id)), x: spot.x, y: spot.y, spread: 1, colorId }];
+    }
+    if (stops.length < MAX_STOPS) {
+      stops = sortStops([...stops, { id: nextId('s', stops.map((s) => s.id)), position: widestGap(stops), colorId, opacity: 1 }]);
+    }
   }
-  return { palette, points };
+  return { palette, points, stops };
 }
+
+// ---------- Gradient stops ----------
+
+/**
+ * Adds a stop at a position. Without a colour id it takes the colour the bar already has there, as a
+ * palette colour of its own while the palette has room (else the closest palette colour). Null when
+ * there are already 32 stops.
+ */
+export function addStop(data: SunsetData, position: number, colorId?: string): { data: SunsetData; stopId: string } | null {
+  if (!canAddStop(data)) return null;
+  const at = tidy(position);
+  let palette = data.palette;
+  let useId = colorId && palette.some((c) => c.id === colorId) ? colorId : undefined;
+  if (!useId) ({ palette, colorId: useId } = colourFor(palette, colourOnBar(data, at)));
+  // A new stop between two others takes their opacity, so a fade stays a fade.
+  const before = [...data.stops].reverse().find((s) => s.position <= at);
+  const after = data.stops.find((s) => s.position >= at);
+  const opacity = before && after ? Math.round(((before.opacity + after.opacity) / 2) * 100) / 100 : (before ?? after)?.opacity ?? 1;
+  const stopId = nextId('s', data.stops.map((s) => s.id));
+  const stops = sortStops([...data.stops, { id: stopId, position: at, colorId: useId, opacity }]);
+  return { data: { ...data, palette, stops }, stopId };
+}
+
+/** Changes one stop: its place on the bar, its opacity or the palette colour it uses. */
+export function updateStop(data: SunsetData, id: string, change: Partial<Pick<SunsetStop, 'position' | 'opacity' | 'colorId'>>): SunsetData {
+  let changed = false;
+  const stops = data.stops.map((s) => {
+    if (s.id !== id) return s;
+    const next = {
+      ...s,
+      position: change.position === undefined ? s.position : tidy(change.position),
+      opacity: change.opacity === undefined ? s.opacity : Math.round(clamp(change.opacity, 0, 1) * 1000) / 1000,
+      colorId: change.colorId !== undefined && data.palette.some((c) => c.id === change.colorId) ? change.colorId : s.colorId,
+    };
+    if (next.position === s.position && next.opacity === s.opacity && next.colorId === s.colorId) return s;
+    changed = true;
+    return next;
+  });
+  if (!changed) return data;
+  const previous = data.stops.find((s) => s.id === id)!.colorId;
+  return dropUnused({ ...data, stops: sortStops(stops) }, [previous]);
+}
+
+/** Removes a stop, and its colour when nothing else uses it. Never goes below two stops. */
+export function removeStop(data: SunsetData, id: string): SunsetData {
+  const stop = data.stops.find((s) => s.id === id);
+  if (!stop || !canRemoveStop(data)) return data;
+  return dropUnused({ ...data, stops: data.stops.filter((s) => s.id !== id) }, [stop.colorId]);
+}
+
+/** Spreads the stops evenly from one end of the bar to the other, keeping their order. */
+export function evenSpacing(data: SunsetData): SunsetData {
+  const n = data.stops.length;
+  const stops = data.stops.map((s, i) => ({ ...s, position: tidy(i / (n - 1)) }));
+  return stops.every((s, i) => s.position === data.stops[i].position) ? data : { ...data, stops };
+}
+
+/** Flips the gradient end to end. */
+export function reverseStops(data: SunsetData): SunsetData {
+  const stops = sortStops(data.stops.map((s) => ({ ...s, position: tidy(1 - s.position) })).reverse());
+  return { ...data, stops };
+}
+
+// ---------- Sections ----------
 
 /** Lock keys for a section's own items: palette colours for "colours", points for "shape". */
 export function sectionLockKeys(sectionId: string, data: SunsetData, keys: { colour: (id: string) => string; point: (id: string) => string }): string[] {
@@ -193,10 +328,16 @@ export function sectionLockKeys(sectionId: string, data: SunsetData, keys: { col
   return [];
 }
 
-/** The data after "Reset" on a section: colours go back to Sunset's palette, shape to the starting layout. */
+/**
+ * The data after "Reset" on a section: colours go back to Sunset's palette with evenly spaced stops,
+ * shape puts the points back in the starting layout.
+ */
 export function resetSectionData(sectionId: string, data: SunsetData, ratio: Ratio): SunsetData {
   const fresh = defaultData();
-  if (sectionId === 'colours') return applyColours(data, fresh.palette.map((c) => c.color), new Set(), ratio);
+  if (sectionId === 'colours') {
+    const recoloured = applyColours(data, fresh.palette.map((c) => c.color), new Set(), ratio);
+    return { ...recoloured, stops: stopsFromPalette(recoloured.palette) };
+  }
   if (sectionId === 'shape') {
     return {
       ...data,
@@ -208,4 +349,3 @@ export function resetSectionData(sectionId: string, data: SunsetData, ratio: Rat
   }
   return data;
 }
-

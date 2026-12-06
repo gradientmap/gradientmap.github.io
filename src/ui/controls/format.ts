@@ -1,5 +1,5 @@
 /** Number formatting and parsing for controls. Kept free of React so it can be tested in Node. */
-import type { AnySetting, ChoiceSetting, NumberSetting } from '../../core/settings.ts';
+import { conditionsOf, type AnySetting, type ChoiceSetting, type NumberSetting } from '../../core/settings.ts';
 
 export function stepDecimals(step: number): number {
   const text = String(step);
@@ -34,11 +34,16 @@ export function shortLabel(label: string, parent?: string): string {
 /** Short option lists show as a row of buttons; long ones as a dropdown. */
 export function choiceAsButtons(setting: Pick<ChoiceSetting, 'options'>): boolean {
   const chars = setting.options.reduce((n, o) => n + o.label.length, 0);
-  return setting.options.length <= 4 && chars <= 24;
+  return setting.options.length <= 4 && chars <= 20;
 }
 
 /** Toggles that other settings in the same section depend on become cards (Grain with its amount and size). */
 export function cardParents(list: readonly AnySetting[]): Set<string> {
   const ids = new Set(list.filter((s) => s.kind === 'toggle').map((s) => s.id));
-  return new Set(list.filter((s) => s.when && ids.has(s.when.id)).map((s) => s.when!.id));
+  return new Set(list.flatMap((s) => conditionsOf(s).map((c) => c.id)).filter((id) => ids.has(id)));
+}
+
+/** The card a setting sits inside: the first toggle card it depends on, if any. */
+export function cardOf(setting: AnySetting, parents: ReadonlySet<string>): string | undefined {
+  return conditionsOf(setting).find((c) => parents.has(c.id))?.id;
 }

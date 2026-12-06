@@ -1,6 +1,7 @@
 /**
- * Sunset: the editor shell from the interface kit, with the Freeform type (Soft cells blending), the
- * on-canvas point editor and the colour tools. Classic, Blobs, Flow and Soft shape arrive in step 1.3.
+ * Sunset: the editor shell from the interface kit, with the gradient types (Freeform, Classic, Blobs and
+ * Flow; Soft shape arrives in the second part of step 1.3), their presets, the on-canvas editors, the
+ * gradient bar and the colour tools.
  */
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { useStore } from 'zustand';
@@ -19,11 +20,11 @@ import { useQuality } from '../../ui/quality.ts';
 import { EditorLayout } from '../../ui/shell/EditorLayout.tsx';
 import { notify } from '../../ui/toast.tsx';
 import { WebGLMissing } from '../../ui/WebGLMissing.tsx';
-import { ColoursDock } from './colours.tsx';
 import { SunsetProvider } from './context.tsx';
 import { colourLock, pointLock, SUNSET_SPECTRUM, sunsetFormat, sunsetScene, type SunsetData } from './design.ts';
 import { resetSectionData, sectionLockKeys } from './edit.ts';
-import { Inspector, LeftPanel, PointPanel, SunsetCanvas, TypePicker } from './panels.tsx';
+import { Inspector, LeftPanel, PointPanel, SunsetCanvas, SunsetDock, TypePicker } from './panels.tsx';
+import { SUNSET_PRESETS } from './presets.ts';
 import { shuffleSunsetData } from './shuffle.ts';
 
 const TOOL = { name: 'Sunset', spectrum: SUNSET_SPECTRUM };
@@ -47,7 +48,7 @@ export function SunsetApp() {
 function SunsetEditor() {
   const store = useMemo(() => createDesignStore({ format: sunsetFormat }), []);
   const storage = useMemo(() => deviceStorage(), []);
-  const library = useMemo(() => createLibrary({ storage, format: sunsetFormat }), [storage]);
+  const library = useMemo(() => createLibrary({ storage, format: sunsetFormat, presets: SUNSET_PRESETS }), [storage]);
   const quality = useQuality();
   const [ready, setReady] = useState(false);
   const rendererRef = useRef<Renderer | null>(null);
@@ -88,7 +89,7 @@ function SunsetEditor() {
       const url = URL.createObjectURL(await encodeImage(pixels));
       const link = document.createElement('a');
       link.href = url;
-      link.download = `sunset-freeform-${width}x${height}.png`;
+      link.download = `sunset-${design.settings.type}-${width}x${height}.png`;
       link.click();
       setTimeout(() => URL.revokeObjectURL(url), 10000);
       notify(`Exported ${width} × ${height} PNG. The full export panel arrives in step 1.6.`);
@@ -106,18 +107,18 @@ function SunsetEditor() {
           onExport={() => void exportPng()}
           canvas={<SunsetCanvas ready={ready} quality={quality.level} onRenderer={(r) => (rendererRef.current = r)} />}
           left={<LeftPanel />}
-          dock={<ColoursDock />}
+          dock={<SunsetDock />}
           inspector={<Inspector />}
           phoneTabs={[
             { id: 'type', label: 'Type', content: <div className="sunset-sheet-pad"><TypePicker headingLevel={3} /></div> },
-            { id: 'colours', label: 'Colours', content: <ColoursDock compact /> },
+            { id: 'colours', label: 'Colours', content: <SunsetDock compact /> },
             { id: 'effects', label: 'Effects', content: <SectionPanel sectionId="effects" hideTitle /> },
             {
               id: 'shape',
               label: 'Shape',
               content: (
                 <>
-                  <PointPanel headingLevel={3} />
+                  {design.settings.type === 'freeform' && <PointPanel headingLevel={3} />}
                   <SectionPanel sectionId="shape" hideTitle />
                 </>
               ),
