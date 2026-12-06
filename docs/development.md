@@ -33,6 +33,7 @@ The site is a multi-page Vite build. Each page has its own HTML file and entry s
 | --- | --- | --- |
 | `/` | `index.html` | `src/home/main.tsx` |
 | `/sunset/` | `sunset/index.html` | `src/tools/sunset/main.tsx` |
+| `/dev/engine.html` (dev server only) | `dev/engine.html` | `src/dev/engine.ts` |
 
 A new tool gets a new folder with an `index.html`, an entry in `build.rollupOptions.input` in `vite.config.ts`, and its code in `src/tools/<tool>/`.
 
@@ -82,6 +83,39 @@ The parts every tool builds on. `src/core` and `src/ui` never import from `src/t
 | `autosave.ts` | Saves the current design and locks shortly after each change and when the page is hidden; `restoreAutosave` brings it back on open. |
 | `library.ts` | Named designs, built-in presets (read-only), saved palettes, and backup export and import (merges by id, newer wins). |
 
+### Rendering engine (`src/core/render`)
+
+| File | What it does |
+| --- | --- |
+| `random.ts` | Seeded random on the CPU: `mulberry32`, `createRandom(seed)`, and `deriveSeed(seed, 'purpose')` so each use of randomness has its own stream. Tests pin known values: changing this file changes every saved design. |
+| `noise.ts` | Integer hash noise for shaders (PCG hash, gradient noise in 3D and 4D, `pd_loopNoise` for seamless loops) plus a TypeScript copy for tests. No sine-based hashes anywhere (a test scans the code). |
+| `color-glsl.ts` | OKLab/OKLCH maths for shaders, matching `color.ts`, with gamut mapping and sRGB encoding. |
+| `types.ts` | The generator interface (`direct` colour or `map` value through the gradient map), effects, and `Scene` (generator + input + effects + time). |
+| `gradient.ts` | Gradient map stops blended in OKLCH into a 1024-entry lookup table. |
+| `shader.ts` | Wraps generator and effect snippets into full WebGL2 shaders with shared helpers (`pd_uv()`, `pd_units()`, `u_time`, `u_loop`, `u_seed`). |
+| `gl.ts` | Context options, the WebGL2 check and its message, shader compiling with readable errors, uniforms set by name, drawing targets. |
+| `renderer.ts` | `createRenderer(canvas)`: `render()` draws the preview onto the canvas; `renderPixels()` draws any size up to 4096 in tiles and returns pixels. Recovers from a lost graphics context. |
+| `tiles.ts` | Plans export tiles (full-width strips, or a grid) with a margin so effects like blur join seamlessly. `sizeForRatio`. |
+| `effects.ts` | Starter effects: blur, vignette, grain. Finished in step 1.4. |
+| `image.ts` | Downscale and compare pixels, detect transparency, encode PNG/JPEG/WebP (no metadata is written). |
+| `quality.ts` | The speed test, the stored result (localStorage key `procedural-designs:quality`), override, re-test, and the limits per level. |
+
+Conventions every generator and effect follows:
+
+- `pd_uv()` is 0–1 across the whole picture with (0, 0) at the top left, also inside a tile of a large export. Distances use `pd_units()`, where the shorter side is 1, so circles stay circles.
+- In-between results are linear sRGB with premultiplied alpha in half-float textures (8-bit sRGB-encoded on GPUs without float targets). The last pass encodes sRGB and adds subtle dither.
+- Every size is relative to the canvas: work from `u_unit` (the shorter side in pixels) or `frame.unit`, never fixed pixels.
+- An effect that reads neighbouring pixels must declare `margin`, or tiled exports will show seams.
+- Phase 1 renders with time 0; noise that should move later uses `pd_loopNoise`.
+
+### Engine tests that need a GPU
+
+Vitest runs in Node, which has no WebGL, so shader compiling, same-seed determinism, preview-versus-export, tiled-versus-whole and lost-context recovery are tested in the browser instead. With `npm run dev` running, open http://localhost:5173/dev/engine.html . It runs the checks in `src/core/testing/selftest.ts` and shows PASS or FAIL for each, then the speed score and how long a 4096 × 4096 export takes. This page is only served by the dev server; it is never built or deployed. Run it after changing anything in `src/core/render`.
+
+### Quality level and the speed test
+
+The speed test draws a Flow-like test pattern for about a second (a quarter of it warming the GPU up) and scores millions of pixels per second. A score of `FULL_QUALITY_SCORE` (40) or more gives Full; software rendering always gets Simple. A typical integrated laptop GPU scores roughly 80–350, depending on its power state. The Sunset demo page shows the score; if a device gets the wrong level, adjust the threshold in `quality.ts`.
+
 ### Changing what a design stores
 
 Users' autosaves, library items and backups hold older designs, so every change to the stored shape needs an upgrade step:
@@ -94,4 +128,4 @@ Missing settings get their default when a design is read, so the step for a newl
 
 ## Tests
 
-Vitest runs every `*.test.ts` file in `src/`, `config/` and `scripts/`. The tests that must exist are listed in `.claude/rules/engine.md`. `src/core/testing/demo-format.ts` is a small made-up tool used only by the core tests.
+Vitest runs every `*.test.ts` file in `src/`, `config/` and `scripts/`. The tests that must exist are listed in `.claude/rules/engine.md`. `src/core/testing/demo-format.ts` is a small made-up tool used only by the core tests. `src/core/testing/scenes.ts` holds two test generators used by the GPU self-test and, for now, the Sunset demo page. Tests that need a GPU are described under "Engine tests that need a GPU" above.
