@@ -1,0 +1,91 @@
+/* Placeholder homepage styles. Replaced by the prism homepage in step 0.5. */
+body {
+  background: #050506;
+  color: #f4f4f5;
+}
+
+.home {
+  min-height: 100vh;
+  display: flex;
+  flex-direction: column;
+  padding: 0 16px;
+  background: radial-gradient(ellipse at 0% 0%, rgba(120, 150, 220, 0.12), transparent 55%);
+}
+
+.home-main {
+  flex: 1;
+  width: 100%;
+  max-width: 640px;
+  margin: 0 auto;
+  padding: 96px 0 48px;
+}
+
+.home-eyebrow {
+  margin: 0;
+  font-size: 12px;
+  font-weight: 600;
+  letter-spacing: 0.22em;
+  text-transform: uppercase;
+}
+
+.home-by {
+  margin: 4px 0 0;
+  font-size: 12px;
+  color: #a1a1aa;
+}
+
+.home-title {
+  margin: 40px 0 16px;
+  font-size: clamp(32px, 6vw, 48px);
+  font-weight: 400;
+  line-height: 1.15;
+  letter-spacing: -0.02em;
+}
+
+.home-lead {
+  margin: 0 0 40px;
+  font-size: 17px;
+  color: #c4c4cc;
+}
+
+.home-card {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  max-width: 320px;
+  padding: 20px;
+  border-radius: 16px;
+  border: 1px solid rgba(255, 255, 255, 0.22);
+  background: rgba(255, 255, 255, 0.06);
+  text-decoration: none;
+  transition: border-color 0.2s;
+}
+
+.home-card:hover,
+.home-card:focus-visible {
+  border-color: rgba(255, 255, 255, 0.55);
+}
+
+.home-card-name {
+  font-size: 17px;
+  font-weight: 600;
+}
+
+.home-card-sub {
+  font-size: 13px;
+  color: #a1a1aa;
+}
+
+.home-footer {
+  width: 100%;
+  max-width: 640px;
+  margin: 0 auto;
+  padding: 24px 0 32px;
+  border-top: 1px solid rgba(255, 255, 255, 0.1);
+  font-size: 13px;
+  color: #a1a1aa;
+}
+
+.home-footer p {
+  margin: 0 0 6px;
+}

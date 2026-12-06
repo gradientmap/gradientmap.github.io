@@ -1,0 +1,73 @@
+# Development notes
+
+For the owner and anyone working on the code. The README is for people using the tools; everything about building lives here.
+
+## What you need
+
+- **Node.js 24** (includes npm) and **Git**.
+- A terminal in the project folder. In the Claude desktop app, Claude runs these commands for you.
+
+## First time on a new computer
+
+```
+npm ci
+```
+
+This installs the exact package versions recorded in `package-lock.json`.
+
+## Everyday commands
+
+| Command | What it does |
+| --- | --- |
+| `npm run dev` | Starts the dev server at http://localhost:5173/ . Pages reload when files change. |
+| `npm run dev -- --host` | Same, but also reachable from your phone on the same Wi-Fi. Use the "Network" address it prints. |
+| `npm test` | Runs the tests once. |
+| `npm run build` | Type-checks, builds the site into `dist/`, then runs the privacy check. |
+| `npm run preview` | Serves the built `dist/` folder at http://localhost:4173/ , like the live site. |
+
+## Pages
+
+The site is a multi-page Vite build. Each page has its own HTML file and entry script:
+
+| Address | HTML | Entry |
+| --- | --- | --- |
+| `/` | `index.html` | `src/home/main.tsx` |
+| `/sunset/` | `sunset/index.html` | `src/tools/sunset/main.tsx` |
+
+A new tool gets a new folder with an `index.html`, an entry in `build.rollupOptions.input` in `vite.config.ts`, and its code in `src/tools/<tool>/`.
+
+## Privacy lock (Content Security Policy)
+
+- The policy is defined once, in `config/csp.ts`. A small plugin in `vite.config.ts` adds it as a `<meta>` tag to every page, in the dev server and in the build, so the dev server already behaves like the live site. Every HTML page must contain `<meta charset="UTF-8" />`; the policy goes right after it.
+- `scripts/check-dist.mjs` runs at the end of every build. It fails the build if a page is missing the exact policy, has an inline script, or links to another site, or if a stylesheet loads anything from another site.
+- `build.assetsInlineLimit` is 0 so fonts are never turned into `data:` URLs (the policy only allows fonts from the site itself).
+- The React fast-refresh plugin is deliberately not used: it needs an inline script, which the policy blocks. Pages reload fully on change instead.
+
+## Fonts
+
+Inter comes from `@fontsource/inter` and is bundled with the site. Its licence is kept at `public/licenses/Inter-OFL.txt` and published at `/licenses/Inter-OFL.txt`. If the font package is updated, copy its `LICENSE` file there again.
+
+## Deploying
+
+- Pushing to the `main` branch on GitHub runs `.github/workflows/deploy.yml`: install, tests, build (with privacy check), then publish to GitHub Pages. If any step fails, nothing is published.
+- Progress and errors are on the repository's **Actions** tab.
+- The live site is https://gradientmap.github.io/ . After a deploy it can take a minute to update; a hard refresh (Ctrl+F5) helps.
+
+### One-time GitHub setup (already done once per repository)
+
+1. On github.com open the repository, then **Settings → Pages**.
+2. Under **Build and deployment → Source**, choose **GitHub Actions**.
+
+### Keeping your email private in commits
+
+The repository is public and every commit shows the author's email. This project sets its own commit email to the GitHub "noreply" address:
+
+```
+git config user.email "<id>+<username>@users.noreply.github.com"
+```
+
+Find your own noreply address on github.com under **Settings → Emails** ("Keep my email addresses private"). Turning on "Block command line pushes that expose my email" there adds a safety net.
+
+## Tests
+
+Vitest runs every `*.test.ts` file in `src/`, `config/` and `scripts/`. The tests that must exist are listed in `.claude/rules/engine.md`.

@@ -1,0 +1,59 @@
+/* Shared base styles: Inter and the theme tokens from docs/ui-spec.md.
+   The full interface kit arrives in step 0.4. */
+@import '@fontsource/inter/400.css';
+@import '@fontsource/inter/500.css';
+@import '@fontsource/inter/600.css';
+
+:root {
+  color-scheme: light dark;
+  --bg: #f4f4f5;
+  --panel: #ffffff;
+  --text: #18181b;
+  --text-quiet: #5f5f6b;
+  --border: #e4e4e7;
+  --field: #f1f1f3;
+  --stage: #e7e7ea;
+  --font: 'Inter', system-ui, sans-serif;
+}
+
+@media (prefers-color-scheme: dark) {
+  :root {
+    --bg: #0e0e11;
+    --panel: #17171b;
+    --text: #f4f4f5;
+    --text-quiet: #a1a1aa;
+    --border: #2c2c33;
+    --field: #222228;
+    --stage: #0a0a0c;
+  }
+}
+
+*,
+*::before,
+*::after {
+  box-sizing: border-box;
+}
+
+html,
+body {
+  margin: 0;
+  min-height: 100%;
+}
+
+body {
+  font-family: var(--font);
+  font-size: 14px;
+  line-height: 1.5;
+  background: var(--bg);
+  color: var(--text);
+  -webkit-font-smoothing: antialiased;
+}
+
+a {
+  color: inherit;
+}
+
+:focus-visible {
+  outline: 2px solid currentColor;
+  outline-offset: 2px;
+}

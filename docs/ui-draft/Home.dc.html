@@ -1,0 +1,109 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Procedural Designs</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600&display=swap" rel="stylesheet">
+<style>
+body{margin:0;background:#050506}
+a{color:#FFFFFF}a:hover{color:#FFFFFF}
+@media (prefers-reduced-motion: reduce){.beam,.desc{transition:none !important}}
+</style>
+</helmet>
+<div style="position: relative; min-height: 900px; overflow: hidden; background: radial-gradient(ellipse 60% 50% at 8% 0%, rgba(46,120,128,0.16), rgba(46,120,128,0) 70%), #050506; color: #FFFFFF; font-family: Inter, system-ui, sans-serif;">
+<svg aria-hidden="true" width="100%" height="100%" style="position: absolute; inset: 0; opacity: 0.09; pointer-events: none;"><filter id="grain"><feTurbulence type="fractalNoise" baseFrequency="0.9" numOctaves="2" stitchTiles="stitch"></feTurbulence></filter><rect width="100%" height="100%" filter="url(#grain)"></rect></svg>
+
+<div style="position: relative; max-width: 1160px; margin: 0 auto; padding: 40px 24px 32px; box-sizing: border-box; min-height: 900px; display: flex; flex-direction: column; gap: 72px;">
+<header style="display: flex; align-items: center; justify-content: space-between; gap: 16px; flex-wrap: wrap;">
+<span style="font-size: 12px; font-weight: 500; letter-spacing: 0.32em;">PROCEDURAL DESIGNS</span>
+<span style="font-size: 13px; color: rgba(255,255,255,0.62);">by gradientmap</span>
+</header>
+
+<div style="display: flex; flex-direction: column; gap: 16px; max-width: 640px;">
+<h1 style="margin: 0; font-size: 48px; line-height: 1.1; font-weight: 300; letter-spacing: -0.02em;">Light, split into tools for design.</h1>
+<p style="margin: 0; font-size: 17px; line-height: 1.55; color: rgba(255,255,255,0.68);">Free generators for gradients, textures and motion. Shape them, shuffle them, export them, and drop them straight into your designs.</p>
+</div>
+
+<div style="display: flex; flex-wrap: wrap; gap: 40px;">
+
+<div style="position: relative; flex: 1 1 300px; max-width: 340px;">
+<div class="beam" aria-hidden="true" style="position: absolute; left: 50%; top: 50%; width: 560px; height: 220px; transform-origin: 0 50%; transform: translateY(-50%) rotate({{sunset.angle}}); background: linear-gradient(90deg, #5B2A86, #C2187A 25%, #F25C54 50%, #F7931E 72%, #FFC93C); clip-path: polygon(0 47%, 100% 0, 100% 100%, 0 53%); -webkit-mask-image: linear-gradient(90deg, transparent 18%, #000 40%, #000 70%, transparent 100%); mask-image: linear-gradient(90deg, transparent 18%, #000 40%, #000 70%, transparent 100%); filter: blur(14px); opacity: {{sunset.beam}}; transition: opacity 0.4s, transform 0.25s; pointer-events: none;"></div>
+<a href="#sunset" onMouseEnter="{{sunset.enter}}" onMouseLeave="{{leave}}" onMouseMove="{{sunset.move}}" onFocus="{{sunset.enter}}" onBlur="{{leave}}" style="position: relative; display: flex; flex-direction: column; gap: 10px; height: 220px; box-sizing: border-box; padding: 28px; border-radius: 18px; text-decoration: none; background: rgba(255,255,255,0.07); backdrop-filter: blur(14px); -webkit-backdrop-filter: blur(14px); border: 1px solid {{sunset.edge}}; box-shadow: inset 0 1px 0 rgba(255,255,255,0.35), {{sunset.glow}}; transition: border-color 0.3s, box-shadow 0.3s;">
+<span style="display: flex; gap: 4px;" aria-hidden="true"><span style="width: 8px; height: 8px; border-radius: 50%; background: #C2187A;"></span><span style="width: 8px; height: 8px; border-radius: 50%; background: #F25C54;"></span><span style="width: 8px; height: 8px; border-radius: 50%; background: #FFC93C;"></span></span>
+<span style="font-size: 24px; font-weight: 600;">Sunset</span>
+<span style="font-size: 14px; color: rgba(255,255,255,0.72);">Gradients and motion gradients</span>
+<span class="desc" style="font-size: 14px; line-height: 1.5; color: rgba(255,255,255,0.72); opacity: {{sunset.desc}}; transition: opacity 0.3s;">From soft glows to liquid swirls. Drag colour points, shuffle until it clicks, export up to 4K.</span>
+<span style="margin-top: auto; font-size: 13px; font-weight: 500;">Open Sunset →</span>
+</a>
+</div>
+
+<div style="position: relative; flex: 1 1 300px; max-width: 340px;">
+<div class="beam" aria-hidden="true" style="position: absolute; left: 50%; top: 50%; width: 560px; height: 220px; transform-origin: 0 50%; transform: translateY(-50%) rotate({{story.angle}}); background: linear-gradient(90deg, #2B2A8C, #5B4FD6 30%, #A86BDB 58%, #E79AC9 80%, #FFD3E2); clip-path: polygon(0 47%, 100% 0, 100% 100%, 0 53%); -webkit-mask-image: linear-gradient(90deg, transparent 18%, #000 40%, #000 70%, transparent 100%); mask-image: linear-gradient(90deg, transparent 18%, #000 40%, #000 70%, transparent 100%); filter: blur(14px); opacity: {{story.beam}}; transition: opacity 0.4s, transform 0.25s; pointer-events: none;"></div>
+<a href="#story" onMouseEnter="{{story.enter}}" onMouseLeave="{{leave}}" onMouseMove="{{story.move}}" onFocus="{{story.enter}}" onBlur="{{leave}}" style="position: relative; display: flex; flex-direction: column; gap: 10px; height: 220px; box-sizing: border-box; padding: 28px; border-radius: 18px; text-decoration: none; background: rgba(255,255,255,0.07); backdrop-filter: blur(14px); -webkit-backdrop-filter: blur(14px); border: 1px solid {{story.edge}}; box-shadow: inset 0 1px 0 rgba(255,255,255,0.35), {{story.glow}}; transition: border-color 0.3s, box-shadow 0.3s;">
+<span style="display: flex; gap: 4px;" aria-hidden="true"><span style="width: 8px; height: 8px; border-radius: 50%; background: #5B4FD6;"></span><span style="width: 8px; height: 8px; border-radius: 50%; background: #A86BDB;"></span><span style="width: 8px; height: 8px; border-radius: 50%; background: #E79AC9;"></span></span>
+<span style="font-size: 24px; font-weight: 600;">Story maker</span>
+<span style="font-size: 14px; color: rgba(255,255,255,0.72);">Album ratings for Instagram stories</span>
+<span class="desc" style="font-size: 14px; line-height: 1.5; color: rgba(255,255,255,0.72); opacity: {{story.desc}}; transition: opacity 0.3s;">Search an album, set your score and favourite tracks, and get a story with a background drawn from the cover.</span>
+<span style="margin-top: auto; font-size: 13px; font-weight: 500;">Open Story maker →</span>
+</a>
+</div>
+
+<div aria-disabled="true" style="flex: 1 1 300px; max-width: 340px; display: flex; flex-direction: column; gap: 10px; height: 220px; box-sizing: border-box; padding: 28px; border-radius: 18px; border: 1px dashed rgba(255,255,255,0.2); color: rgba(255,255,255,0.62);">
+<span style="display: flex; gap: 4px;" aria-hidden="true"><span style="width: 8px; height: 8px; border-radius: 50%; background: rgba(255,255,255,0.25);"></span><span style="width: 8px; height: 8px; border-radius: 50%; background: rgba(255,255,255,0.25);"></span><span style="width: 8px; height: 8px; border-radius: 50%; background: rgba(255,255,255,0.25);"></span></span>
+<span style="font-size: 24px; font-weight: 600;">Patterns</span>
+<span style="font-size: 14px;">Coming later</span>
+<span style="font-size: 14px; line-height: 1.5;">Seamless repeats, geometric tiles and organic textures, on the same engine as Sunset.</span>
+</div>
+
+</div>
+
+<footer style="margin-top: auto; display: flex; flex-wrap: wrap; justify-content: space-between; gap: 16px; padding-top: 24px; border-top: 1px solid rgba(255,255,255,0.1); font-size: 13px; line-height: 1.55; color: rgba(255,255,255,0.62);">
+<p style="margin: 0; max-width: 560px;">Everything you make stays on your device. No cookies, no tracking. GitHub, which hosts this site, logs visitor IP addresses for security.</p>
+<p style="margin: 0; text-align: right;"><span style="color: #FFFFFF;">Everything you export is yours.</span><br>Code under the PolyForm Shield licence.</p>
+</footer>
+</div>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"demo":{"editor":"boolean","default":true,"section":"Preview"},"$preview":{"width":1440,"height":900}}'>
+class Component extends DCLogic {
+  constructor(props) {
+    super(props);
+    this.state = { hover: null, angle: 18 };
+  }
+  renderVals() {
+    const demo = this.props.demo ?? true;
+    const active = this.state.hover || (demo ? 'sunset' : null);
+    const make = (id) => {
+      const on = active === id;
+      return {
+        angle: (this.state.hover === id ? this.state.angle : 18) + 'deg',
+        beam: on ? 0.9 : 0,
+        desc: on ? 1 : 0,
+        edge: on ? 'rgba(255,255,255,0.7)' : 'rgba(255,255,255,0.18)',
+        glow: on ? '0 0 32px rgba(255,255,255,0.12)' : '0 0 0 rgba(0,0,0,0)',
+        enter: () => this.setState({ hover: id }),
+        move: (e) => {
+          const r = e.currentTarget.getBoundingClientRect();
+          const dx = (e.clientX - r.left) - r.width / 2;
+          const dy = (e.clientY - r.top) - r.height / 2;
+          const a = Math.atan2(-dy, -dx) * 180 / Math.PI;
+          this.setState({ hover: id, angle: Math.round(a) });
+        }
+      };
+    };
+    return {
+      sunset: make('sunset'),
+      story: make('story'),
+      leave: () => this.setState({ hover: null })
+    };
+  }
+}
+</script>
+</body>
+</html>

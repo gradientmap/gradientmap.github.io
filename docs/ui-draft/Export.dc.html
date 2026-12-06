@@ -1,0 +1,87 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Sunset export panel</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
+<style>
+body{margin:0}
+a{color:inherit}a:hover{opacity:.8}
+button,input,select{font:inherit;color:inherit}
+</style>
+</helmet>
+<div role="dialog" aria-labelledby="export-title" style="width: 880px; height: 640px; box-sizing: border-box; display: flex; flex-direction: column; background: {{t.panel}}; color: {{t.text}}; border: 1px solid {{t.border}}; border-radius: 16px; font-family: Inter, system-ui, sans-serif; font-size: 13px; overflow: hidden;">
+
+<header style="display: flex; align-items: center; padding: 18px 24px; border-bottom: 1px solid {{t.border}};">
+<h1 id="export-title" style="margin: 0; font-size: 17px; font-weight: 600; flex: 1;">Export</h1>
+<button type="button" aria-label="Close export" style="width: 32px; height: 32px; display: grid; place-items: center; border: 0; border-radius: 8px; background: {{t.field}}; cursor: pointer;"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" aria-hidden="true"><path d="M6 6l12 12M18 6 6 18"></path></svg></button>
+</header>
+
+<div style="flex: 1; min-height: 0; display: flex; gap: 32px; padding: 24px;">
+<div style="flex: 0 0 280px; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 10px; border-radius: 12px; background: {{t.stage}};">
+<div aria-hidden="true" style="width: 216px; height: 384px; border-radius: 4px; background: {{art}}; box-shadow: 0 8px 24px rgba(0,0,0,.3);"></div>
+<span style="font-size: 12px; color: {{t.muted}};">1080 × 1920 px · 9:16</span>
+</div>
+
+<div style="flex: 1; display: flex; flex-direction: column; gap: 20px;">
+<div style="display: flex; flex-direction: column; gap: 8px;">
+<h2 style="margin: 0; font-size: 12px; font-weight: 600; color: {{t.muted}};">Format</h2>
+<div role="group" aria-label="Format" style="display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 2px; padding: 3px; border-radius: 10px; background: {{t.field}};">
+<button type="button" aria-pressed="true" style="border: 0; padding: 8px; border-radius: 7px; background: {{t.panel}}; font-weight: 600; box-shadow: 0 1px 2px rgba(0,0,0,.15); cursor: pointer;">PNG</button>
+<button type="button" style="border: 0; padding: 8px; border-radius: 7px; background: transparent; cursor: pointer;">JPEG</button>
+<button type="button" style="border: 0; padding: 8px; border-radius: 7px; background: transparent; cursor: pointer;">WebP</button>
+<button type="button" style="border: 0; padding: 8px; border-radius: 7px; background: transparent; cursor: pointer;">CSS</button>
+</div>
+<span style="font-size: 12px; color: {{t.muted}};">Best for Figma and Affinity. Lossless, supports transparency.</span>
+</div>
+
+<div style="display: flex; flex-direction: column; gap: 8px;">
+<h2 style="margin: 0; font-size: 12px; font-weight: 600; color: {{t.muted}};">Size (longest side)</h2>
+<div style="display: flex; flex-wrap: wrap; gap: 6px; align-items: center;">
+<button type="button" style="border: 1px solid {{t.border}}; border-radius: 8px; padding: 7px 12px; background: transparent; cursor: pointer;">1080</button>
+<button type="button" aria-pressed="true" style="border: 2px solid {{t.accent}}; border-radius: 8px; padding: 6px 11px; background: {{t.accentSoft}}; font-weight: 600; cursor: pointer;">1920</button>
+<button type="button" style="border: 1px solid {{t.border}}; border-radius: 8px; padding: 7px 12px; background: transparent; cursor: pointer;">2160</button>
+<button type="button" style="border: 1px solid {{t.border}}; border-radius: 8px; padding: 7px 12px; background: transparent; cursor: pointer;">3840</button>
+<button type="button" style="border: 1px solid {{t.border}}; border-radius: 8px; padding: 7px 12px; background: transparent; cursor: pointer;">4096</button>
+<label style="display: flex; align-items: center; gap: 6px; color: {{t.muted}};">Custom<input value="1920" style="width: 64px; border: 1px solid {{t.border}}; border-radius: 8px; padding: 7px 8px; background: {{t.field}};"></label>
+</div>
+<span style="font-size: 12px; color: {{t.muted}};">Exports at 1080 × 1920 px. Figma scales images above 4096 px down.</span>
+</div>
+
+<label style="display: grid; grid-template-columns: 80px 1fr 40px; align-items: center; gap: 10px; color: {{t.muted}};"><span>Quality</span><input type="range" value="90" disabled style="width: 100%;"><span style="text-align: right;">—</span></label>
+<span style="margin-top: -14px; font-size: 12px; color: {{t.muted}};">Only for JPEG and WebP.</span>
+
+<label style="display: flex; align-items: center; gap: 10px;"><input type="checkbox" disabled style="width: 18px; height: 18px;"><span>Keep transparency</span><span style="font-size: 12px; color: {{t.muted}};">Your design has no transparent colours.</span></label>
+
+<label style="display: flex; flex-direction: column; gap: 6px; font-size: 12px; font-weight: 600; color: {{t.muted}};">File name<input value="sunset-dusk-1920.png" style="border: 1px solid {{t.border}}; border-radius: 8px; padding: 9px 10px; background: {{t.field}}; font-weight: 400; font-size: 13px; color: {{t.text}};"></label>
+</div>
+</div>
+
+<footer style="display: flex; align-items: center; gap: 12px; padding: 16px 24px; border-top: 1px solid {{t.border}};">
+<span style="flex: 1; font-size: 12px; color: {{t.muted}};">Everything you export is yours. Files contain no hidden data.</span>
+<button type="button" style="border: 1px solid {{t.border}}; border-radius: 8px; padding: 10px 16px; background: transparent; font-weight: 500; cursor: pointer;">Copy image</button>
+<button type="button" style="border: 0; border-radius: 8px; padding: 10px 18px; background: {{t.accent}}; color: {{t.onAccent}}; font-weight: 600; cursor: pointer;">Download PNG</button>
+</footer>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"dark":{"editor":"boolean","default":false,"section":"Theme"},"$preview":{"width":880,"height":640}}'>
+class Component extends DCLogic {
+  renderVals() {
+    const dark = this.props.dark ?? false;
+    const light = { panel: '#FFFFFF', text: '#18181B', muted: '#5F5F6B', border: '#E4E4E7', field: '#F1F1F3', stage: '#E7E7EA', accent: '#C8325E', onAccent: '#FFFFFF', accentSoft: '#FBE9EF' };
+    const night = { panel: '#17171B', text: '#F4F4F5', muted: '#A1A1AA', border: '#2C2C33', field: '#222228', stage: '#0A0A0C', accent: '#F0577F', onAccent: '#1A0710', accentSoft: '#33161F' };
+    return {
+      t: dark ? night : light,
+      art: 'radial-gradient(circle at 22% 18%, #C2187A 0%, rgba(194,24,122,0) 46%), radial-gradient(circle at 62% 34%, #E8456B 0%, rgba(232,69,107,0) 52%), radial-gradient(circle at 30% 68%, #F7931E 0%, rgba(247,147,30,0) 50%), radial-gradient(circle at 72% 86%, #FFC93C 0%, rgba(255,201,60,0) 46%), #5B2A86'
+    };
+  }
+}
+</script>
+</body>
+</html>

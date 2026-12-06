@@ -1,0 +1,79 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Sunset library tab</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
+<style>
+body{margin:0}
+a{color:inherit}a:hover{opacity:.8}
+button,input,select{font:inherit;color:inherit}
+</style>
+</helmet>
+<aside style="width: 300px; height: 900px; box-sizing: border-box; padding: 16px; display: flex; flex-direction: column; gap: 18px; background: {{t.panel}}; color: {{t.text}}; border-right: 1px solid {{t.border}}; font-family: Inter, system-ui, sans-serif; font-size: 13px;">
+<div role="tablist" aria-label="Left panel" style="display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 2px; padding: 3px; border-radius: 10px; background: {{t.field}};">
+<button type="button" role="tab" aria-selected="false" style="border: 0; padding: 7px; border-radius: 7px; background: transparent; cursor: pointer;">Types</button>
+<button type="button" role="tab" aria-selected="true" style="border: 0; padding: 7px; border-radius: 7px; background: {{t.panel}}; font-weight: 600; box-shadow: 0 1px 2px rgba(0,0,0,.15); cursor: pointer;">Library</button>
+</div>
+
+<label style="display: flex; align-items: center; gap: 8px; border: 1px solid {{t.border}}; border-radius: 8px; padding: 0 10px; background: {{t.field}};"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true" style="color: {{t.muted}};"><circle cx="11" cy="11" r="7"></circle><path d="m20 20-3.5-3.5"></path></svg><span style="position: absolute; left: -9999px;">Search library</span><input placeholder="Search designs" style="flex: 1; border: 0; padding: 9px 0; background: transparent; min-width: 0; outline: none;"></label>
+
+<div style="display: flex; flex-direction: column; gap: 10px;">
+<div style="display: flex; align-items: center;"><h2 style="margin: 0; font-size: 12px; font-weight: 600; color: {{t.muted}}; flex: 1;">My designs · 4</h2>
+<button type="button" style="border: 0; background: transparent; padding: 0; font-weight: 600; color: {{t.accentText}}; cursor: pointer;">+ Save current</button></div>
+<sc-for list="{{designs}}" as="d" hint-placeholder-count="4">
+<div style="display: flex; align-items: center; gap: 10px; padding: 6px; border-radius: 10px; border: 1px solid {{t.border}};">
+<button type="button" aria-label="{{d.open}}" style="width: 36px; height: 64px; flex-shrink: 0; border: 0; border-radius: 4px; padding: 0; background: {{d.bg}}; cursor: pointer;"></button>
+<div style="flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 2px;">
+<span style="font-weight: 600; white-space: nowrap; overflow: hidden; text-overflow: ellipsis;">{{d.name}}</span>
+<span style="font-size: 12px; color: {{t.muted}};">{{d.meta}}</span>
+</div>
+<button type="button" aria-label="{{d.more}}" style="width: 28px; height: 28px; display: grid; place-items: center; border: 0; border-radius: 6px; background: transparent; color: {{t.muted}}; cursor: pointer;"><svg width="14" height="14" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><circle cx="5" cy="12" r="1.8"></circle><circle cx="12" cy="12" r="1.8"></circle><circle cx="19" cy="12" r="1.8"></circle></svg></button>
+</div>
+</sc-for>
+</div>
+
+<div style="display: flex; flex-direction: column; gap: 10px;">
+<h2 style="margin: 0; font-size: 12px; font-weight: 600; color: {{t.muted}};">Saved palettes</h2>
+<button type="button" style="display: flex; align-items: center; gap: 10px; border: 1px solid {{t.border}}; border-radius: 10px; padding: 8px; background: transparent; cursor: pointer;"><span aria-hidden="true" style="display: flex; border-radius: 6px; overflow: hidden;"><span style="width: 20px; height: 24px; background: #5B2A86;"></span><span style="width: 20px; height: 24px; background: #C2187A;"></span><span style="width: 20px; height: 24px; background: #E8456B;"></span><span style="width: 20px; height: 24px; background: #F7931E;"></span><span style="width: 20px; height: 24px; background: #FFC93C;"></span></span>Sunset warm</button>
+<button type="button" style="display: flex; align-items: center; gap: 10px; border: 1px solid {{t.border}}; border-radius: 10px; padding: 8px; background: transparent; cursor: pointer;"><span aria-hidden="true" style="display: flex; border-radius: 6px; overflow: hidden;"><span style="width: 20px; height: 24px; background: #0F2A2E;"></span><span style="width: 20px; height: 24px; background: #1F5C5A;"></span><span style="width: 20px; height: 24px; background: #F7931E;"></span><span style="width: 20px; height: 24px; background: #E2401C;"></span><span style="width: 20px; height: 24px; background: #12090A;"></span></span>Teal ember</button>
+</div>
+
+<button type="button" style="display: flex; align-items: center; justify-content: space-between; border: 1px solid {{t.border}}; border-radius: 10px; padding: 10px 12px; background: transparent; cursor: pointer;"><span style="font-weight: 600;">Built-in presets</span><span style="color: {{t.muted}};">24 ›</span></button>
+
+<div style="margin-top: auto; display: flex; flex-direction: column; gap: 8px; padding-top: 14px; border-top: 1px solid {{t.border}};">
+<span style="font-size: 12px; color: {{t.muted}};">Saved on this device only. Use a backup file to move designs between your PC and phone.</span>
+<div style="display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px;">
+<button type="button" style="border: 1px solid {{t.border}}; border-radius: 8px; padding: 8px; background: transparent; cursor: pointer;">Export backup</button>
+<button type="button" style="border: 1px solid {{t.border}}; border-radius: 8px; padding: 8px; background: transparent; cursor: pointer;">Import</button>
+</div>
+</div>
+</aside>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"dark":{"editor":"boolean","default":false,"section":"Theme"},"$preview":{"width":300,"height":900}}'>
+class Component extends DCLogic {
+  renderVals() {
+    const dark = this.props.dark ?? false;
+    const light = { panel: '#FFFFFF', text: '#18181B', muted: '#5F5F6B', border: '#E4E4E7', field: '#F1F1F3', accentText: '#B32A53' };
+    const night = { panel: '#17171B', text: '#F4F4F5', muted: '#A1A1AA', border: '#2C2C33', field: '#222228', accentText: '#F57F9C' };
+    const list = [
+      { name: 'Dusk poster', meta: 'Freeform · 9:16 · today', bg: 'radial-gradient(circle at 25% 20%, #C2187A, rgba(194,24,122,0) 55%), radial-gradient(circle at 60% 75%, #FFC93C, rgba(255,201,60,0) 50%), #5B2A86' },
+      { name: 'Website hero', meta: 'Flow · 16:9 · yesterday', bg: 'linear-gradient(100deg, #1E0B35 0%, #C2187A 30%, #1E0B35 50%, #F7931E 75%, #1E0B35 95%)' },
+      { name: 'Teal ember loop test', meta: 'Flow · 9:16 · 3 Dec', bg: 'linear-gradient(180deg, #0F2A2E 0%, #1F5C5A 45%, #F7931E 80%, #E2401C 100%)' },
+      { name: 'Soft shape cover', meta: 'Soft shape · 1:1 · 1 Dec', bg: 'radial-gradient(ellipse 35% 60% at 50% 55%, #FFC93C, #E8456B 55%, rgba(232,69,107,0) 80%), #4B3FD8' }
+    ];
+    return {
+      t: dark ? night : light,
+      designs: list.map((d) => ({ ...d, open: 'Open ' + d.name, more: 'More options for ' + d.name }))
+    };
+  }
+}
+</script>
+</body>
+</html>

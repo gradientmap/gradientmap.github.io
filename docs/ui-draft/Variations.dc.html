@@ -1,0 +1,84 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Sunset variations grid</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
+<style>
+body{margin:0}
+a{color:inherit}a:hover{opacity:.8}
+button,input,select{font:inherit;color:inherit}
+</style>
+</helmet>
+<div role="dialog" aria-labelledby="var-title" style="width: 1000px; height: 760px; box-sizing: border-box; display: flex; flex-direction: column; background: {{t.panel}}; color: {{t.text}}; border: 1px solid {{t.border}}; border-radius: 16px; font-family: Inter, system-ui, sans-serif; font-size: 13px; overflow: hidden;">
+
+<header style="display: flex; flex-wrap: wrap; align-items: center; gap: 16px; padding: 16px 24px; border-bottom: 1px solid {{t.border}};">
+<div style="flex: 1; display: flex; flex-direction: column; gap: 2px;">
+<h1 id="var-title" style="margin: 0; font-size: 17px; font-weight: 600;">9 variations</h1>
+<span style="font-size: 12px; color: {{t.muted}};">Round 2 · around variation 5 from round 1</span>
+</div>
+<label style="display: flex; align-items: center; gap: 6px; color: {{t.muted}};">Shuffle
+<select style="border: 1px solid {{t.border}}; border-radius: 8px; padding: 7px 8px; background: {{t.panel}};"><option>Everything</option><option>Colours</option><option>Composition</option><option>Effects</option></select>
+</label>
+<label style="display: flex; align-items: center; gap: 8px; color: {{t.muted}};">Nudge<input type="range" value="30" aria-label="Shuffle intensity" style="width: 110px; accent-color: {{t.accent}};">Wild</label>
+<button type="button" aria-label="Close variations" style="width: 32px; height: 32px; display: grid; place-items: center; border: 0; border-radius: 8px; background: {{t.field}}; cursor: pointer;"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" aria-hidden="true"><path d="M6 6l12 12M18 6 6 18"></path></svg></button>
+</header>
+
+<div style="flex: 1; min-height: 0; display: flex; gap: 40px; padding: 24px; align-items: center; justify-content: center; background: {{t.stage}};">
+<div style="display: flex; flex-direction: column; align-items: center; gap: 10px;">
+<div aria-hidden="true" style="width: 300px; height: 533px; border-radius: 4px; background: {{selectedBg}}; box-shadow: 0 12px 36px rgba(0,0,0,.35);"></div>
+<span style="font-size: 12px; color: {{t.muted}};">Variation 4 · selected</span>
+</div>
+<div style="display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 12px;">
+<sc-for list="{{vars}}" as="v" hint-placeholder-count="9">
+<button type="button" aria-label="{{v.label}}" aria-pressed="{{v.pressed}}" style="position: relative; width: 96px; height: 171px; border-radius: 6px; padding: 0; background: {{v.bg}}; border: 0; box-shadow: {{v.ring}}; cursor: pointer;">
+<span style="position: absolute; left: 6px; bottom: 6px; min-width: 20px; height: 20px; border-radius: 10px; background: rgba(0,0,0,.55); color: #FFFFFF; font-size: 11px; line-height: 20px; text-align: center;">{{v.n}}</span>
+</button>
+</sc-for>
+</div>
+</div>
+
+<footer style="display: flex; flex-wrap: wrap; align-items: center; gap: 12px; padding: 16px 24px; border-top: 1px solid {{t.border}};">
+<span style="flex: 1; font-size: 12px; color: {{t.muted}};">Locked settings stay the same in every variation. All 9 go into your history.</span>
+<button type="button" style="border: 1px solid {{t.border}}; border-radius: 8px; padding: 10px 16px; background: transparent; cursor: pointer;">Shuffle 9 again</button>
+<button type="button" style="border: 1px solid {{t.border}}; border-radius: 8px; padding: 10px 16px; background: transparent; font-weight: 600; cursor: pointer;">More like this</button>
+<button type="button" style="border: 0; border-radius: 8px; padding: 10px 18px; background: {{t.accent}}; color: {{t.onAccent}}; font-weight: 600; cursor: pointer;">Use variation 4</button>
+</footer>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"dark":{"editor":"boolean","default":false,"section":"Theme"},"$preview":{"width":1000,"height":760}}'>
+class Component extends DCLogic {
+  renderVals() {
+    const dark = this.props.dark ?? false;
+    const light = { panel: '#FFFFFF', text: '#18181B', muted: '#5F5F6B', border: '#E4E4E7', field: '#F1F1F3', stage: '#E7E7EA', accent: '#C8325E', onAccent: '#FFFFFF' };
+    const night = { panel: '#17171B', text: '#F4F4F5', muted: '#A1A1AA', border: '#2C2C33', field: '#222228', stage: '#0A0A0C', accent: '#F0577F', onAccent: '#1A0710' };
+    const t = dark ? night : light;
+    const blob = (a, b, c, d, base) => 'radial-gradient(circle at ' + a + ', #C2187A 0%, rgba(194,24,122,0) 46%), radial-gradient(circle at ' + b + ', #E8456B 0%, rgba(232,69,107,0) 52%), radial-gradient(circle at ' + c + ', #F7931E 0%, rgba(247,147,30,0) 50%), radial-gradient(circle at ' + d + ', #FFC93C 0%, rgba(255,201,60,0) 46%), ' + base;
+    const bgs = [
+      blob('20% 20%', '60% 36%', '32% 66%', '70% 88%', '#5B2A86'),
+      blob('30% 14%', '68% 30%', '24% 72%', '76% 82%', '#4B2275'),
+      blob('16% 26%', '58% 40%', '38% 62%', '66% 90%', '#5B2A86'),
+      blob('26% 18%', '66% 28%', '28% 60%', '74% 84%', '#3B1D63'),
+      blob('22% 22%', '56% 34%', '34% 70%', '68% 86%', '#6A2F8F'),
+      blob('34% 16%', '62% 44%', '22% 66%', '78% 88%', '#5B2A86'),
+      blob('18% 14%', '70% 34%', '36% 74%', '64% 82%', '#4B2275'),
+      blob('28% 24%', '54% 30%', '30% 64%', '72% 92%', '#5B2A86'),
+      blob('24% 12%', '64% 38%', '26% 70%', '70% 80%', '#3B1D63')
+    ];
+    const sel = 3;
+    return {
+      t,
+      selectedBg: bgs[sel],
+      vars: bgs.map((bg, i) => ({ bg, n: i + 1, label: 'Variation ' + (i + 1), pressed: i === sel ? 'true' : 'false', ring: i === sel ? '0 0 0 3px ' + t.accent : '0 2px 6px rgba(0,0,0,.25)' }))
+    };
+  }
+}
+</script>
+</body>
+</html>

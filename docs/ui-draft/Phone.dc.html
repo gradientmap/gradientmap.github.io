@@ -1,0 +1,90 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Sunset on a phone</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
+<style>
+body{margin:0}
+a{color:inherit}a:hover{opacity:.8}
+button,input,select{font:inherit;color:inherit}
+</style>
+</helmet>
+<div style="width: 390px; height: 844px; box-sizing: border-box; display: flex; flex-direction: column; background: {{t.bg}}; color: {{t.text}}; font-family: Inter, system-ui, sans-serif; font-size: 14px; overflow: hidden;">
+
+<header style="height: 56px; flex-shrink: 0; display: flex; align-items: center; gap: 8px; padding: 0 12px; background: {{t.panel}}; border-bottom: 1px solid {{t.border}};">
+<span aria-hidden="true" style="width: 22px; height: 22px; border-radius: 7px; background: linear-gradient(135deg, #5B2A86, #C2187A 35%, #F25C54 60%, #F7931E 80%, #FFC93C);"></span>
+<strong style="font-size: 15px; font-weight: 600;">Sunset</strong>
+<button type="button" style="margin-left: 4px; border: 1px solid {{t.border}}; border-radius: 999px; padding: 5px 10px; background: transparent; font-size: 13px; cursor: pointer;">9:16 ▾</button>
+<button type="button" style="margin-left: auto; display: flex; align-items: center; gap: 5px; border: 1px solid {{t.border}}; border-radius: 999px; padding: 5px 10px; background: transparent; font-size: 12px; color: {{t.muted}}; cursor: pointer;"><span aria-hidden="true" style="width: 7px; height: 7px; border-radius: 50%; background: #D99A1E;"></span>Simple</button>
+<button type="button" style="min-height: 40px; border: 0; border-radius: 8px; padding: 0 14px; background: {{t.accent}}; color: {{t.onAccent}}; font-weight: 600; cursor: pointer;">Export</button>
+</header>
+
+<div style="flex: 1; min-height: 0; display: flex; align-items: center; justify-content: center; background: {{t.stage}};">
+<div style="position: relative; width: 216px; height: 384px; border-radius: 4px; background: {{art}}; box-shadow: 0 10px 30px rgba(0,0,0,.35);">
+<sc-for list="{{points}}" as="p" hint-placeholder-count="5">
+<button type="button" aria-label="{{p.label}}" style="position: absolute; left: {{p.x}}; top: {{p.y}}; width: 44px; height: 44px; transform: translate(-50%, -50%); border: 0; background: transparent; padding: 0; display: grid; place-items: center; cursor: grab;"><span style="width: {{p.s}}; height: {{p.s}}; border-radius: 50%; border: 2px solid #FFFFFF; background: {{p.c}}; box-shadow: {{p.ring}};"></span></button>
+</sc-for>
+</div>
+</div>
+
+<div style="flex-shrink: 0; display: flex; align-items: center; gap: 8px; padding: 10px 12px; background: {{t.stage}};">
+<button type="button" style="flex: 1; min-height: 46px; display: flex; align-items: center; justify-content: center; gap: 8px; border: 1px solid {{t.border}}; border-radius: 12px; background: {{t.panel}}; font-weight: 600; cursor: pointer;"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><rect x="3" y="3" width="18" height="18" rx="4"></rect><circle cx="8.5" cy="8.5" r="1.2" fill="currentColor"></circle><circle cx="15.5" cy="15.5" r="1.2" fill="currentColor"></circle><circle cx="12" cy="12" r="1.2" fill="currentColor"></circle></svg>Shuffle</button>
+<button type="button" aria-label="9 variations" style="width: 46px; height: 46px; display: grid; place-items: center; border: 1px solid {{t.border}}; border-radius: 12px; background: {{t.panel}}; cursor: pointer;"><svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><rect x="3" y="3" width="7" height="7" rx="1"></rect><rect x="14" y="3" width="7" height="7" rx="1"></rect><rect x="3" y="14" width="7" height="7" rx="1"></rect><rect x="14" y="14" width="7" height="7" rx="1"></rect></svg></button>
+<button type="button" aria-label="Undo" style="width: 46px; height: 46px; display: grid; place-items: center; border: 1px solid {{t.border}}; border-radius: 12px; background: {{t.panel}}; cursor: pointer;"><svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M9 14 4 9l5-5"></path><path d="M4 9h11a5 5 0 0 1 0 10h-3"></path></svg></button>
+<button type="button" aria-label="Redo" style="width: 46px; height: 46px; display: grid; place-items: center; border: 1px solid {{t.border}}; border-radius: 12px; background: {{t.panel}}; cursor: pointer;"><svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="m15 14 5-5-5-5"></path><path d="M20 9H9a5 5 0 0 0 0 10h3"></path></svg></button>
+</div>
+
+<section style="flex-shrink: 0; background: {{t.panel}}; border-top: 1px solid {{t.border}}; border-radius: 16px 16px 0 0;">
+<div role="tablist" aria-label="Controls" style="display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); border-bottom: 1px solid {{t.border}};">
+<button type="button" role="tab" aria-selected="false" style="min-height: 48px; border: 0; background: transparent; color: {{t.muted}}; cursor: pointer;">Type</button>
+<button type="button" role="tab" aria-selected="true" style="min-height: 48px; border: 0; border-bottom: 2px solid {{t.accent}}; background: transparent; font-weight: 600; cursor: pointer;">Colours</button>
+<button type="button" role="tab" aria-selected="false" style="min-height: 48px; border: 0; background: transparent; color: {{t.muted}}; cursor: pointer;">Effects</button>
+<button type="button" role="tab" aria-selected="false" style="min-height: 48px; border: 0; background: transparent; color: {{t.muted}}; cursor: pointer;">Shape</button>
+</div>
+<div style="padding: 14px 12px 18px; display: flex; flex-direction: column; gap: 14px;">
+<div style="display: flex; gap: 10px; align-items: flex-start;">
+<sc-for list="{{swatches}}" as="s" hint-placeholder-count="5">
+<button type="button" aria-label="{{s.label}}" style="width: 48px; height: 48px; border: 0; border-radius: 12px; background: {{s.c}}; box-shadow: {{s.ring}}; color: #FFFFFF; font-size: 12px; font-weight: 600; cursor: pointer;">{{s.n}}</button>
+</sc-for>
+<button type="button" aria-label="Add colour" style="width: 48px; height: 48px; border: 1px dashed {{t.border}}; border-radius: 12px; background: transparent; font-size: 20px; color: {{t.muted}}; cursor: pointer;">+</button>
+</div>
+<div style="display: flex; gap: 8px;">
+<button type="button" style="flex: 1; min-height: 44px; border: 1px solid {{t.border}}; border-radius: 10px; background: transparent; cursor: pointer;">New palette</button>
+<button type="button" style="flex: 1; min-height: 44px; border: 1px solid {{t.border}}; border-radius: 10px; background: transparent; cursor: pointer;">From image</button>
+</div>
+</div>
+</section>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"dark":{"editor":"boolean","default":false,"section":"Theme"},"$preview":{"width":390,"height":844}}'>
+class Component extends DCLogic {
+  renderVals() {
+    const dark = this.props.dark ?? false;
+    const light = { bg: '#F4F4F5', panel: '#FFFFFF', text: '#18181B', muted: '#5F5F6B', border: '#E4E4E7', stage: '#E7E7EA', accent: '#C8325E', onAccent: '#FFFFFF' };
+    const night = { bg: '#0E0E11', panel: '#17171B', text: '#F4F4F5', muted: '#A1A1AA', border: '#2C2C33', stage: '#0A0A0C', accent: '#F0577F', onAccent: '#1A0710' };
+    const t = dark ? night : light;
+    const pts = [
+      { n: 1, x: '22%', y: '18%', c: '#C2187A' },
+      { n: 2, x: '62%', y: '34%', c: '#E8456B' },
+      { n: 3, x: '30%', y: '68%', c: '#F7931E' },
+      { n: 4, x: '72%', y: '86%', c: '#FFC93C' },
+      { n: 5, x: '84%', y: '9%', c: '#5B2A86' }
+    ];
+    const art = 'radial-gradient(circle at 22% 18%, #C2187A 0%, rgba(194,24,122,0) 46%), radial-gradient(circle at 62% 34%, #E8456B 0%, rgba(232,69,107,0) 52%), radial-gradient(circle at 30% 68%, #F7931E 0%, rgba(247,147,30,0) 50%), radial-gradient(circle at 72% 86%, #FFC93C 0%, rgba(255,201,60,0) 46%), #5B2A86';
+    return {
+      t, art,
+      points: pts.map((p) => ({ ...p, label: 'Colour point ' + p.n, s: p.n === 2 ? '22px' : '18px', ring: p.n === 2 ? '0 0 0 3px ' + t.accent + ', 0 2px 8px rgba(0,0,0,.4)' : '0 2px 8px rgba(0,0,0,.4)' })),
+      swatches: pts.map((p) => ({ n: p.n, c: p.c, label: 'Colour ' + p.n + ', ' + p.c, ring: p.n === 2 ? '0 0 0 2px ' + t.panel + ', 0 0 0 4px ' + t.accent : 'none' }))
+    };
+  }
+}
+</script>
+</body>
+</html>
