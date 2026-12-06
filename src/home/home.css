@@ -1,4 +1,5 @@
-/* Placeholder homepage styles. Replaced by the prism homepage in step 0.5. */
+/* The Procedural Designs homepage, "prism" style (docs/ui-spec.md, "Homepage").
+   Reference: docs/ui-draft/Home.dc.html (never shipped). */
 
 /* The homepage is always dark, so shared tokens (such as the focus outline) use their dark values. */
 :root {
@@ -7,91 +8,289 @@
 
 body {
   background: #050506;
-  color: #f4f4f5;
+  color: #ffffff;
 }
 
 .home {
+  position: relative;
   min-height: 100vh;
+  /* The fans reach past the cards; keep them from making the page scroll sideways. */
+  overflow: clip;
+  /* A faint cool haze in the top-left corner. */
+  background:
+    radial-gradient(ellipse 60% 50% at 8% 0%, rgba(46, 120, 128, 0.16), rgba(46, 120, 128, 0) 70%),
+    #050506;
+}
+
+/* Fine film grain. The tile comes from light.ts; it stays still while the page scrolls. */
+.home-grain {
+  position: fixed;
+  inset: 0;
+  opacity: 0.07;
+  pointer-events: none;
+  background-repeat: repeat;
+  image-rendering: pixelated;
+}
+
+.home-inner {
+  position: relative;
+  max-width: 1160px;
+  min-height: 100vh;
+  margin: 0 auto;
+  padding: 40px 24px 32px;
   display: flex;
   flex-direction: column;
-  padding: 0 16px;
-  background: radial-gradient(ellipse at 0% 0%, rgba(120, 150, 220, 0.12), transparent 55%);
+  gap: 72px;
 }
 
-.home-main {
-  flex: 1;
-  width: 100%;
-  max-width: 640px;
-  margin: 0 auto;
-  padding: 96px 0 48px;
+/* Text sits above the light, so a fan always passes behind it. */
+.home-header,
+.home-intro,
+.home-footer {
+  position: relative;
+  z-index: 1;
 }
 
-.home-eyebrow {
-  margin: 0;
+.home-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16px;
+  flex-wrap: wrap;
+}
+
+.home-name {
   font-size: 12px;
-  font-weight: 600;
-  letter-spacing: 0.22em;
+  font-weight: 500;
+  letter-spacing: 0.32em;
   text-transform: uppercase;
 }
 
 .home-by {
-  margin: 4px 0 0;
-  font-size: 12px;
-  color: #a1a1aa;
+  font-size: 13px;
+  color: rgba(255, 255, 255, 0.62);
+}
+
+.home-intro {
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+  max-width: 640px;
 }
 
 .home-title {
-  margin: 40px 0 16px;
-  font-size: clamp(32px, 6vw, 48px);
-  font-weight: 400;
-  line-height: 1.15;
+  margin: 0;
+  font-size: clamp(34px, 7vw, 48px);
+  line-height: 1.1;
+  font-weight: 300;
   letter-spacing: -0.02em;
 }
 
 .home-lead {
-  margin: 0 0 40px;
+  margin: 0;
   font-size: 17px;
-  color: #c4c4cc;
+  line-height: 1.55;
+  color: rgba(255, 255, 255, 0.68);
 }
 
-.home-card {
+/* Tool cards */
+
+.home-tools {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 40px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.home-tool {
+  flex: 1 1 300px;
+  max-width: 340px;
+}
+
+.tool-card-wrap {
+  position: relative;
+  height: 100%;
+}
+
+.tool-card {
+  position: relative;
+  z-index: 1;
   display: flex;
   flex-direction: column;
-  gap: 4px;
-  max-width: 320px;
-  padding: 20px;
-  border-radius: 16px;
-  border: 1px solid rgba(255, 255, 255, 0.22);
-  background: rgba(255, 255, 255, 0.06);
+  gap: 10px;
+  height: 100%;
+  min-height: 220px;
+  padding: 28px;
+  border-radius: 18px;
+  color: #ffffff;
   text-decoration: none;
-  transition: border-color 0.2s;
 }
 
-.home-card:hover,
-.home-card:focus-visible {
-  border-color: rgba(255, 255, 255, 0.55);
+/* Frosted glass: slightly see-through white, a thin edge and a soft highlight along the top. */
+a.tool-card {
+  background: rgba(255, 255, 255, 0.07);
+  -webkit-backdrop-filter: blur(14px);
+  backdrop-filter: blur(14px);
+  border: 1px solid rgba(255, 255, 255, 0.18);
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.35),
+    0 0 0 rgba(255, 255, 255, 0);
+  transition:
+    border-color 0.3s,
+    box-shadow 0.3s;
 }
 
-.home-card-name {
-  font-size: 17px;
+a.tool-card:focus-visible {
+  outline: 2px solid #ffffff;
+  outline-offset: 4px;
+}
+
+.is-lit > a.tool-card {
+  border-color: rgba(255, 255, 255, 0.7);
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.35),
+    0 0 32px rgba(255, 255, 255, 0.12);
+}
+
+/* The light: a soft, grainy fan of the tool's spectrum, drawn in light.ts, starting at the card's
+   centre and turned to point away from the cursor. It sits behind every card's glass. */
+.tool-fan {
+  position: absolute;
+  z-index: 0;
+  left: 50%;
+  top: 50%;
+  width: 560px; /* FAN_LENGTH in light.ts */
+  height: 240px; /* FAN_HEIGHT in light.ts */
+  transform-origin: 0 50%;
+  transform: translateY(-50%) rotate(var(--fan-angle, 18deg));
+  opacity: 0;
+  pointer-events: none;
+  transition:
+    opacity 0.4s,
+    transform 0.25s ease-out;
+}
+
+.is-lit > .tool-fan {
+  opacity: 0.9;
+}
+
+.tool-dots {
+  display: flex;
+  gap: 4px;
+}
+
+.tool-dot {
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  background: rgba(255, 255, 255, 0.25);
+}
+
+.tool-name {
+  margin: 0;
+  font-size: 24px;
+  line-height: 1.3;
   font-weight: 600;
 }
 
-.home-card-sub {
-  font-size: 13px;
-  color: #a1a1aa;
+.tool-sub,
+.tool-desc {
+  font-size: 14px;
+  color: rgba(255, 255, 255, 0.72);
 }
 
+.tool-desc {
+  line-height: 1.5;
+  opacity: 0;
+  transition: opacity 0.3s;
+}
+
+.is-lit .tool-desc {
+  opacity: 1;
+}
+
+.tool-open {
+  margin-top: auto;
+  font-size: 13px;
+  font-weight: 500;
+}
+
+/* A tool that is coming later: dashed, no glass, no light. */
+.tool-card.is-later {
+  border: 1px dashed rgba(255, 255, 255, 0.2);
+  color: rgba(255, 255, 255, 0.62);
+}
+
+.is-later .tool-sub,
+.is-later .tool-desc {
+  color: inherit;
+  opacity: 1;
+}
+
+/* Touch screens cannot hover: descriptions are always visible, a tap triggers the light. */
+@media (hover: none) {
+  .tool-desc {
+    opacity: 1;
+  }
+}
+
+/* Footer */
+
 .home-footer {
-  width: 100%;
-  max-width: 640px;
-  margin: 0 auto;
-  padding: 24px 0 32px;
+  margin-top: auto;
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  gap: 16px;
+  padding-top: 24px;
   border-top: 1px solid rgba(255, 255, 255, 0.1);
   font-size: 13px;
-  color: #a1a1aa;
+  line-height: 1.55;
+  color: rgba(255, 255, 255, 0.62);
 }
 
 .home-footer p {
-  margin: 0 0 6px;
+  margin: 0;
+}
+
+.home-privacy {
+  max-width: 560px;
+}
+
+.home-licence {
+  text-align: right;
+}
+
+.home-yours {
+  color: #ffffff;
+}
+
+@media (max-width: 759px) {
+  .home-inner {
+    padding: 28px 16px 24px;
+    gap: 48px;
+  }
+
+  .home-tool {
+    max-width: none;
+  }
+
+  .home-tools {
+    gap: 24px;
+  }
+
+  .home-licence {
+    text-align: left;
+  }
+}
+
+/* Reduced motion: nothing fades or turns. The light still appears, at a fixed angle. */
+@media (prefers-reduced-motion: reduce) {
+  a.tool-card,
+  .tool-fan,
+  .tool-desc {
+    transition: none;
+  }
 }

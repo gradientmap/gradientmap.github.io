@@ -152,6 +152,14 @@ Placeholders for later steps (types, presets, library, history, variations, colo
 
 Accessibility rules the kit follows: real buttons, inputs and labels; icon buttons have names; text contrast at least 4.5:1 and control outlines (`--border-strong`) at least 3:1 in both themes; everything works by keyboard with a visible focus ring; per-setting reset and lock buttons appear on hover or keyboard focus on computers and are always shown on touch screens; a locked setting always shows its lock.
 
+## Homepage (`src/home`) and the tool list
+
+- The cards come from `src/tools/registry.ts`: name, subtitle, description, spectrum (five colours, dark to light), path and status (`live` or `coming-later`). To add a tool to the homepage, add an entry there. A tool that is coming later gets a dashed card with no link and no light. `src/home` may read the registry; `src/core` and `src/ui` never do (a test checks this).
+- The story maker links to `/mymusicjourney/`. It is a separate repository served on the same domain, so on the dev server that link shows a "not found" page.
+- `src/home/light.ts` draws the effects in the browser, so no image files are needed and the privacy lock stays untouched. The film grain is a 256 px noise tile, turned into a `blob:` address (allowed by `img-src`) and repeated as a fixed background. Each tool's light fan is drawn once into a `<canvas>` behind its card, with its spectrum blended in OKLCH and grain built in. Hovering only turns the canvas (`--fan-angle`), so it stays smooth on phones. Both use seeded random numbers, so they look the same every visit.
+- Behaviour: on hover or keyboard focus, the edge brightens, the description fades in and the fan appears, pointing away from the cursor. Touch screens always show descriptions; a press lights the card and the light fades 0.9 s after the finger lifts if the tool did not open. With reduced motion, nothing fades or turns, and the fan appears at a fixed angle.
+- The homepage is always dark. It loads Inter Light (300) for the headline in addition to the shared weights.
+
 ## Tests
 
 Vitest runs every `*.test.ts` file in `src/`, `config/` and `scripts/`. The tests that must exist are listed in `.claude/rules/engine.md`. `src/core/testing/demo-format.ts` is a small made-up tool used only by the core tests. `src/core/testing/scenes.ts` holds two test generators used by the GPU self-test and, until step 1.1, the Sunset page. Tests that need a GPU are described under "Engine tests that need a GPU" above.

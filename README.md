@@ -11,6 +11,11 @@ Open it at **https://gradientmap.github.io/**
 Gradients and motion gradients, from soft glows to liquid swirls.
 It will live at https://gradientmap.github.io/sunset/
 
+### Story maker
+
+Album ratings for Instagram stories: https://gradientmap.github.io/mymusicjourney/
+Search an album, set your score and favourite tracks, and get a story with a background drawn from the cover.
+
 ## Privacy
 
 Everything you make stays on your device. Nothing is uploaded.
