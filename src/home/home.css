@@ -1,4 +1,10 @@
 /* Placeholder homepage styles. Replaced by the prism homepage in step 0.5. */
+
+/* The homepage is always dark, so shared tokens (such as the focus outline) use their dark values. */
+:root {
+  color-scheme: dark;
+}
+
 body {
   background: #050506;
   color: #f4f4f5;

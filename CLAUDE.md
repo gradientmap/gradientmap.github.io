@@ -112,3 +112,4 @@ Each numbered item is roughly one session. Show a working result after each.
 - 2026-12-05 Plan review accepted: 5 types plus presets, three-part save system, one interface with quality limits, 16-bit PNG/TIFF/SVG deferred to phase 3, true mesh after motion, CSP privacy lock, offline support.
 - 2026-12-05 Licence: PolyForm Shield 1.0.0 for code; exports belong to users.
 - 2026-12-06 Interface drafts approved (`docs/ui-draft/`). Shuffle row sits under the history strip.
+- 2026-12-06 Interface kit (0.4): the editor shell replaces the engine demo on `/sunset/`; per-setting reset and lock show on hover or focus on computers and always on touch; the theme button cycles Auto, Light, Dark; settings can be marked `advanced` for "More settings".

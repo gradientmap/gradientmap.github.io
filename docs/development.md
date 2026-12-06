@@ -82,6 +82,7 @@ The parts every tool builds on. `src/core` and `src/ui` never import from `src/t
 | `storage.ts` | On-device storage in IndexedDB (database `procedural-designs`, keys start with the tool id). `memoryStorage` is the stand-in used by tests. |
 | `autosave.ts` | Saves the current design and locks shortly after each change and when the page is hidden; `restoreAutosave` brings it back on open. |
 | `library.ts` | Named designs, built-in presets (read-only), saved palettes, and backup export and import (merges by id, newer wins). |
+| `shuffle.ts` | Basic shuffle: new values inside each setting's shuffle range, never touching locked settings; `amount` goes from a nudge to anywhere in the range. Step 1.5 builds the full shuffle on it. |
 
 ### Rendering engine (`src/core/render`)
 
@@ -114,7 +115,7 @@ Vitest runs in Node, which has no WebGL, so shader compiling, same-seed determin
 
 ### Quality level and the speed test
 
-The speed test draws a Flow-like test pattern for about a second (a quarter of it warming the GPU up) and scores millions of pixels per second. A score of `FULL_QUALITY_SCORE` (40) or more gives Full; software rendering always gets Simple. A typical integrated laptop GPU scores roughly 80–350, depending on its power state. The Sunset demo page shows the score; if a device gets the wrong level, adjust the threshold in `quality.ts`.
+The speed test draws a Flow-like test pattern for about a second (a quarter of it warming the GPU up) and scores millions of pixels per second. A score of `FULL_QUALITY_SCORE` (40) or more gives Full; software rendering always gets Simple. A typical integrated laptop GPU scores roughly 80–350, depending on its power state. The quality badge in Sunset's top bar shows the level and the score, and offers a re-test; if a device gets the wrong level, adjust the threshold in `quality.ts`.
 
 ### Changing what a design stores
 
@@ -126,6 +127,29 @@ Users' autosaves, library items and backups hold older designs, so every change 
 
 Missing settings get their default when a design is read, so the step for a newly added setting can return the document unchanged; it still gets a version and a test, as the engine rules say. Renaming or removing a setting must move or convert its value in the step, because settings with unknown ids are dropped when a design is read.
 
+## Interface kit (`src/ui`)
+
+Shared by every tool. Controls are built from the settings definition, so a tool never writes a slider by hand: it declares its settings and places sections.
+
+| File | What it does |
+| --- | --- |
+| `base.css` | Inter and the theme colours from `docs/ui-spec.md`. Each colour is written once as `light-dark(light, dark)`; the theme picks one. A tool sets its own `--accent`, `--on-accent` and `--accent-soft` (Sunset's are in `src/tools/sunset/sunset.css`). |
+| `kit.css` | Styles for controls and the layout shells. Phone layout below 760 px wide; touch screens and the phone layout get 44 px buttons. |
+| `theme.ts` | Auto (follow the system), Light or Dark, remembered on this device (localStorage `procedural-designs:theme`) and set as `<html data-theme>`. Call `initTheme()` before the first render. |
+| `editor.tsx` | `EditorProvider` hands the tool's store and settings to every control; `useDesign` reads from the store. Also holds shuffle strength and scope. |
+| `controls/SettingRow.tsx` | One row per setting: slider with exact value box (number), switch (toggle), buttons or dropdown (choice), swatch and hex box (colour), plus reset and lock. A drag, a held arrow key or one colour-picker session is one undo step. |
+| `controls/SectionPanel.tsx` | A whole section: title with shuffle, lock-all and reset buttons, then its rows. A toggle that other settings depend on becomes a card (Grain with its amount and size). Settings marked `advanced: true` wait behind "More settings". |
+| `shell/EditorLayout.tsx` | The desktop and phone shells. Tools fill the slots: canvas, left panel, dock, inspector, phone tabs. |
+| `shell/TopBar.tsx`, `RatioPicker.tsx`, `QualityBadge.tsx`, `ThemeButton.tsx` | Top bar parts. Ratio changes are undoable; the quality badge shows Full or Simple, lets you override it and re-runs the speed test (on phones it also holds the theme choice). |
+| `shell/ShuffleRow.tsx` | Shuffle row (scope menu, nudge–wild strength), phone action row, history strip placeholder. |
+| `shell/CanvasStage.tsx` | Fits the canvas to the space in the design's ratio and draws the preview with the shared renderer. |
+| `hooks.ts` | Ctrl+Z / Ctrl+Shift+Z (or Ctrl+Y) and Space to shuffle; text fields keep their own. |
+| `toast.tsx` | Short messages such as "Undone: Warp", read out by screen readers. `comingLater()` is used by placeholder buttons. |
+
+Placeholders for later steps (types, presets, library, history, variations, colour tools, adjustments) are real buttons that say which step brings them. Sunset currently uses a demo settings definition (`src/tools/sunset/demo.ts`, stored as tool `sunset-demo`) that drives the engine's test pattern; step 1.1 replaces it.
+
+Accessibility rules the kit follows: real buttons, inputs and labels; icon buttons have names; text contrast at least 4.5:1 and control outlines (`--border-strong`) at least 3:1 in both themes; everything works by keyboard with a visible focus ring; per-setting reset and lock buttons appear on hover or keyboard focus on computers and are always shown on touch screens; a locked setting always shows its lock.
+
 ## Tests
 
-Vitest runs every `*.test.ts` file in `src/`, `config/` and `scripts/`. The tests that must exist are listed in `.claude/rules/engine.md`. `src/core/testing/demo-format.ts` is a small made-up tool used only by the core tests. `src/core/testing/scenes.ts` holds two test generators used by the GPU self-test and, for now, the Sunset demo page. Tests that need a GPU are described under "Engine tests that need a GPU" above.
+Vitest runs every `*.test.ts` file in `src/`, `config/` and `scripts/`. The tests that must exist are listed in `.claude/rules/engine.md`. `src/core/testing/demo-format.ts` is a small made-up tool used only by the core tests. `src/core/testing/scenes.ts` holds two test generators used by the GPU self-test and, until step 1.1, the Sunset page. Tests that need a GPU are described under "Engine tests that need a GPU" above.

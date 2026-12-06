@@ -30,6 +30,8 @@ interface SettingBase<Id extends string, V extends SettingValue> {
   readonly animatable: boolean;
   readonly help?: string;
   readonly when?: SettingCondition;
+  /** Shown only after "More settings" is opened. Affects the interface only, never the stored design. */
+  readonly advanced?: boolean;
 }
 
 export interface NumberSetting<Id extends string = string> extends SettingBase<Id, number> {

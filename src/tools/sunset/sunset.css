@@ -1,89 +1,167 @@
-/* Temporary Sunset page: engine demo (step 0.3). Replaced by the editor layout in phase 1. */
-.sunset-demo {
-  min-height: 100vh;
+/* Sunset-only styles. Everything shared lives in src/ui/kit.css. */
+
+/* Sunset's accent from its spectrum (docs/ui-spec.md): white text on it in light, near-black in dark. */
+:root {
+  --accent: light-dark(#c8325e, #f0577f);
+  --on-accent: light-dark(#ffffff, #1a0710);
+  --accent-soft: light-dark(#fbe9ef, #33161f);
+}
+
+.sunset-group {
   display: flex;
   flex-direction: column;
-  align-items: center;
-  gap: 12px;
-  padding: 32px 16px;
-  text-align: center;
+  gap: 10px;
+  margin-top: 20px;
 }
 
-.sunset-demo-head h1 {
-  margin: 0;
-  font-size: 28px;
-  font-weight: 600;
+.sunset-sheet-pad {
+  padding: 2px 12px 18px;
 }
 
-.sunset-demo-head p {
-  margin: 4px 0 0;
-  max-width: 440px;
-  color: var(--text-quiet);
+.sunset-sheet-pad .sunset-group:first-child {
+  margin-top: 12px;
 }
 
-.sunset-stage {
-  width: min(400px, 86vw);
-  aspect-ratio: 4 / 5;
-  margin: 12px 0;
-  border-radius: 16px;
-  overflow: hidden;
-  background: var(--stage);
-  box-shadow: 0 20px 50px rgba(0, 0, 0, 0.18);
-}
-
-.sunset-stage canvas {
-  display: block;
-  width: 100%;
-  height: 100%;
-}
-
-.sunset-controls {
+/* Colours dock */
+.sunset-dock {
   display: flex;
   flex-wrap: wrap;
   align-items: center;
-  justify-content: center;
-  gap: 8px 16px;
+  gap: 12px 16px;
+  padding: 12px 16px;
 }
 
-.sunset-controls button,
-.sunset-controls select {
-  font: inherit;
-  color: var(--text);
-  background: var(--field);
-  border: 1px solid var(--border);
-  border-radius: 8px;
-  padding: 6px 12px;
-  min-height: 36px;
+.sunset-dock-title {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
 }
 
-.sunset-controls button:disabled {
-  opacity: 0.6;
+.sunset-swatches {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10px;
+  align-items: flex-start;
 }
 
-.sunset-quiet {
-  margin: 0;
-  color: var(--text-quiet);
-}
-
-.webgl-missing {
-  min-height: 100vh;
+.sunset-swatch {
   display: flex;
   flex-direction: column;
   align-items: center;
-  justify-content: center;
-  gap: 8px;
-  padding: 24px 16px;
-  text-align: center;
+  gap: 4px;
+  padding: 0;
+  border: 0;
+  background: transparent;
+  cursor: pointer;
 }
 
-.webgl-missing h1 {
-  margin: 0;
-  font-size: 24px;
+.sunset-swatch-color {
+  position: relative;
+  display: grid;
+  place-items: center;
+  width: 40px;
+  height: 40px;
+  border-radius: 10px;
+  box-shadow: inset 0 0 0 1px rgb(0 0 0 / 0.12);
+  font-size: 11px;
   font-weight: 600;
 }
 
-.webgl-missing p {
-  margin: 0 0 8px;
-  max-width: 460px;
+/* Selected colour: a ring in the accent, with a gap in the panel colour (as in the mockup). */
+.sunset-swatch[aria-pressed='true'] .sunset-swatch-color {
+  box-shadow:
+    0 0 0 2px var(--panel),
+    0 0 0 4px var(--accent);
+}
+
+.sunset-swatch:focus-visible {
+  outline: none;
+}
+
+.sunset-swatch:focus-visible .sunset-swatch-color {
+  outline: 2px solid var(--text);
+  outline-offset: 5px;
+}
+
+.sunset-swatch-lock {
+  position: absolute;
+  top: -6px;
+  right: -6px;
+  display: grid;
+  place-items: center;
+  width: 18px;
+  height: 18px;
+  border-radius: 50%;
+  background: var(--text);
+  color: var(--panel);
+}
+
+.sunset-swatch-hex {
+  font-family: var(--mono);
+  font-size: 11px;
   color: var(--text-quiet);
+}
+
+.sunset-selected {
+  min-width: 240px;
+}
+
+.sunset-add {
+  width: 40px;
+  height: 40px;
+  border: 1px dashed var(--border-strong);
+  border-radius: 10px;
+  background: transparent;
+  font-size: 18px;
+  color: var(--text-quiet);
+  cursor: pointer;
+}
+
+.sunset-dock-tools {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+  margin-left: auto;
+}
+
+.sunset-dock-tools .pd-section-tools {
+  margin-left: 0;
+  margin-right: 4px;
+}
+
+.sunset-dock--compact {
+  flex-direction: column;
+  align-items: stretch;
+  padding: 14px 12px 18px;
+}
+
+.sunset-dock--compact .sunset-swatch-color,
+.sunset-dock--compact .sunset-add {
+  width: 48px;
+  height: 48px;
+  border-radius: 12px;
+  font-size: 12px;
+}
+
+.sunset-dock--compact .sunset-dock-tools {
+  margin-left: 0;
+}
+
+.sunset-dock--compact .sunset-dock-tools .pd-btn {
+  flex: 1;
+}
+
+.sunset-adjust {
+  flex-direction: row;
+  align-items: center;
+  justify-content: space-between;
+}
+
+.sunset-adjust .pd-section-title {
+  flex: none;
+}
+
+.sunset-adjust .pd-link {
+  align-self: center;
 }
