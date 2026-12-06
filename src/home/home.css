@@ -30,6 +30,38 @@ body {
   image-rendering: pixelated;
 }
 
+/* The cursor is a light: a bright white circle that follows the mouse over the whole page
+   (on touch screens, the finger while it is down). It brightens what is under it and never
+   catches the pointer. Home.tsx moves it with a transform; the size here matches CURSOR_LIGHT_SIZE. */
+.home-cursor-light {
+  position: fixed;
+  z-index: 10;
+  left: 0;
+  top: 0;
+  width: 320px;
+  height: 320px;
+  border-radius: 50%;
+  pointer-events: none;
+  mix-blend-mode: screen;
+  background: radial-gradient(
+    circle closest-side,
+    rgba(255, 255, 255, 1) 0,
+    rgba(255, 255, 255, 0.9) 4%,
+    rgba(255, 255, 255, 0.45) 8%,
+    rgba(255, 255, 255, 0.18) 18%,
+    rgba(255, 255, 255, 0.07) 40%,
+    rgba(255, 255, 255, 0.02) 70%,
+    rgba(255, 255, 255, 0) 100%
+  );
+  opacity: 0;
+  transition: opacity 0.3s;
+  will-change: transform;
+}
+
+.home-cursor-light.is-on {
+  opacity: 1;
+}
+
 .home-inner {
   position: relative;
   max-width: 1160px;
@@ -155,7 +187,7 @@ body {
 
 .tool-card.is-glass.is-lit {
   border-color: rgba(255, 255, 255, 0.3);
-  --cursor-glow: 0.1;
+  --cursor-glow: 0.06;
 }
 
 /* Both light layers sit above the glass but under the text. The spectrum is a conic gradient
@@ -192,12 +224,12 @@ body {
     linear-gradient(#000 0 0);
 }
 
-/* A faint shine of the same colours just inside the edge, fading towards the middle. */
+/* A faint, soft shine of the same colours just inside the edge, fading gradually towards the middle. */
 .tool-shine {
   inset: 0;
   background: conic-gradient(from calc(var(--light-angle) + 15deg) at 50% 50%, var(--spectrum-arc));
-  -webkit-mask: radial-gradient(farthest-side, transparent 68%, #000 100%);
-  mask: radial-gradient(farthest-side, transparent 68%, #000 100%);
+  -webkit-mask: radial-gradient(farthest-side, transparent 45%, rgba(0, 0, 0, 0.35) 80%, #000 125%);
+  mask: radial-gradient(farthest-side, transparent 45%, rgba(0, 0, 0, 0.35) 80%, #000 125%);
 }
 
 .is-lit > .tool-edge {
@@ -205,7 +237,7 @@ body {
 }
 
 .is-lit > .tool-shine {
-  opacity: 0.25;
+  opacity: 0.14;
 }
 
 .tool-dots {
@@ -320,6 +352,7 @@ body {
 
 /* Reduced motion: nothing fades or turns. The light still appears, in a fixed place. */
 @media (prefers-reduced-motion: reduce) {
+  .home-cursor-light,
   .tool-card.is-glass,
   .tool-edge,
   .tool-shine,

@@ -46,6 +46,7 @@ export function Home() {
           </p>
         </footer>
       </div>
+      <CursorLight />
     </div>
   );
 }
@@ -60,6 +61,68 @@ function useMediaQuery(query: string): boolean {
     () => window.matchMedia(query).matches,
     () => false,
   );
+}
+
+/** Width and height of the cursor light in CSS pixels (matches .home-cursor-light). */
+const CURSOR_LIGHT_SIZE = 320;
+
+/**
+ * The cursor is a light: a bright white circle that follows the mouse everywhere on the page.
+ * On touch screens it shows under the finger while it is down. Moved directly (no React re-render)
+ * once per frame at most.
+ */
+function CursorLight() {
+  const ref = useRef<HTMLDivElement>(null);
+  useEffect(() => {
+    const light = ref.current;
+    if (!light) return;
+    let frame = 0;
+    let x = 0;
+    let y = 0;
+    const place = () => {
+      frame = 0;
+      light.style.transform = `translate3d(${x - CURSOR_LIGHT_SIZE / 2}px, ${y - CURSOR_LIGHT_SIZE / 2}px, 0)`;
+    };
+    const show = (event: globalThis.PointerEvent) => {
+      x = event.clientX;
+      y = event.clientY;
+      if (!light.classList.contains('is-on')) {
+        // Appearing: jump straight to the pointer instead of fading in somewhere else.
+        cancelAnimationFrame(frame);
+        place();
+        light.classList.add('is-on');
+      } else if (!frame) {
+        frame = requestAnimationFrame(place);
+      }
+    };
+    const hide = () => light.classList.remove('is-on');
+    const onMove = (event: globalThis.PointerEvent) => {
+      if (event.pointerType === 'mouse' || event.buttons !== 0) show(event);
+    };
+    const onUp = (event: globalThis.PointerEvent) => {
+      if (event.pointerType !== 'mouse') hide();
+    };
+    // The mouse left the window.
+    const onOut = (event: globalThis.PointerEvent) => {
+      if (!event.relatedTarget) hide();
+    };
+    window.addEventListener('pointermove', onMove, { passive: true });
+    window.addEventListener('pointerdown', show, { passive: true });
+    window.addEventListener('pointerup', onUp, { passive: true });
+    window.addEventListener('pointercancel', hide);
+    document.addEventListener('pointerout', onOut);
+    window.addEventListener('blur', hide);
+    return () => {
+      cancelAnimationFrame(frame);
+      window.removeEventListener('pointermove', onMove);
+      window.removeEventListener('pointerdown', show);
+      window.removeEventListener('pointerup', onUp);
+      window.removeEventListener('pointercancel', hide);
+      document.removeEventListener('pointerout', onOut);
+      window.removeEventListener('blur', hide);
+    };
+  }, []);
+  return <div ref={ref} className="home-cursor-light" aria-hidden="true" />;
 }
 
 /** Fine film grain over the whole background, from a small tile drawn once. */
