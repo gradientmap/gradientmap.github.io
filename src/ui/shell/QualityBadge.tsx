@@ -8,7 +8,15 @@ const NAME = { full: 'Full', simple: 'Simple' } as const;
 
 export function QualityBadge({ quality, compact }: { quality: QualityState; compact: boolean }) {
   const { record, level, testing } = quality;
-  const text = testing && !record ? 'Testing…' : compact ? NAME[level] : `${NAME[level]} quality`;
+  const text =
+    testing && !record ? (
+      'Testing…'
+    ) : (
+      <>
+        {NAME[level]}
+        {!compact && <span className="pd-badge-long"> quality</span>}
+      </>
+    );
   const choice = record?.override ?? 'auto';
   const options = [
     { value: 'auto', label: `Automatic${record ? ` (${NAME[record.measured]})` : ''}` },

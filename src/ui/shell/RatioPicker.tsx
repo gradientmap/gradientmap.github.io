@@ -114,14 +114,19 @@ export function RatioPicker({ compact }: { compact: boolean }) {
 
 /** How long the expanded ratio list stays after the pointer leaves it. */
 export const RATIO_COLLAPSE_MS = 2500;
+/** Length of the slide-open animation (matches .pd-ratio-tray in kit.css). */
+const TRAY_SLIDE_MS = 240;
 
 /**
- * Desktop: a small chip showing the current ratio. Clicking it slides the choices out to the right, over
- * the top bar; they fold away a few seconds after the pointer leaves, when focus moves elsewhere, or on Escape.
+ * Desktop: a small chip showing the current ratio. Clicking it opens the choices to its right, inside the
+ * top bar, pushing the shuffle buttons aside; they fold away a few seconds after the pointer leaves, when
+ * focus moves elsewhere, or on Escape, and the shuffle buttons slide back.
  */
 function DesktopRatioPicker({ ratio, preset }: { ratio: Ratio; preset: Ratio | undefined }) {
   const { store } = useEditor();
   const [open, setOpen] = useState(false);
+  // While sliding, the tray clips its contents; once open it stops clipping so the Custom form can show.
+  const [settled, setSettled] = useState(false);
   const rootRef = useRef<HTMLDivElement>(null);
   const chipRef = useRef<HTMLButtonElement>(null);
   const timer = useRef<ReturnType<typeof setTimeout> | undefined>(undefined);
@@ -130,6 +135,13 @@ function DesktopRatioPicker({ ratio, preset }: { ratio: Ratio; preset: Ratio | u
 
   const cancel = () => clearTimeout(timer.current);
   useEffect(() => cancel, []);
+
+  useEffect(() => {
+    setSettled(false);
+    if (!open) return;
+    const t = setTimeout(() => setSettled(true), TRAY_SLIDE_MS);
+    return () => clearTimeout(t);
+  }, [open]);
 
   useEffect(() => {
     if (!open) return;
@@ -186,24 +198,26 @@ function DesktopRatioPicker({ ratio, preset }: { ratio: Ratio; preset: Ratio | u
         {ratioLabel(ratio)}
         <ChevronRightIcon size={14} />
       </button>
-      <div id={trayId} className="pd-ratio-tray" hidden={!open}>
-        <div className="pd-segmented">
-          <div className="pd-seg-group" role="radiogroup" aria-label="Canvas ratio">
-            {RATIO_PRESETS.map((r) => (
-              <label key={ratioLabel(r)} className="pd-seg">
-                <input className="visually-hidden" type="radio" name={name} checked={preset === r} onChange={() => store.getState().setRatio(r)} />
-                <span>{ratioLabel(r)}</span>
-              </label>
-            ))}
+      <div id={trayId} className={`pd-ratio-tray${settled ? ' is-settled' : ''}`} inert={!open}>
+        <div className="pd-ratio-tray-inner">
+          <div className="pd-segmented">
+            <div className="pd-seg-group" role="radiogroup" aria-label="Canvas ratio">
+              {RATIO_PRESETS.map((r) => (
+                <label key={ratioLabel(r)} className="pd-seg">
+                  <input className="visually-hidden" type="radio" name={name} checked={preset === r} onChange={() => store.getState().setRatio(r)} />
+                  <span>{ratioLabel(r)}</span>
+                </label>
+              ))}
+            </div>
+            <Popover
+              title="Custom ratio"
+              buttonClassName={`pd-seg pd-seg-button${preset ? '' : ' is-selected'}`}
+              buttonLabel={preset ? 'Custom ratio' : `Custom ratio, now ${ratioLabel(ratio)}`}
+              button={preset ? 'Custom' : ratioLabel(ratio)}
+            >
+              {(done) => <CustomRatioForm current={ratio} onDone={done} />}
+            </Popover>
           </div>
-          <Popover
-            title="Custom ratio"
-            buttonClassName={`pd-seg pd-seg-button${preset ? '' : ' is-selected'}`}
-            buttonLabel={preset ? 'Custom ratio' : `Custom ratio, now ${ratioLabel(ratio)}`}
-            button={preset ? 'Custom' : ratioLabel(ratio)}
-          >
-            {(done) => <CustomRatioForm current={ratio} onDone={done} />}
-          </Popover>
         </div>
       </div>
     </div>

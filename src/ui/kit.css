@@ -813,10 +813,13 @@
   background: var(--bg);
 }
 
+/* Start group, shuffle tools centred in the space left over, end group. When the ratio choices open,
+   the start group grows and pushes the shuffle tools aside; when they fold, the shuffle tools move back. */
 .pd-topbar {
   flex: none;
-  display: grid;
-  grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr);
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: flex-end;
   align-items: center;
   gap: 8px 16px;
   min-height: 56px;
@@ -899,29 +902,35 @@
   transform: rotate(180deg);
 }
 
+/* The choices open in place: the tray's width grows from 0 to its content (grid 0fr → 1fr). */
 .pd-ratio-tray {
-  position: absolute;
-  left: calc(100% + 6px);
-  top: 50%;
-  z-index: 25;
-  padding: 4px;
-  border: 1px solid var(--border);
-  border-radius: 13px;
-  background: var(--panel);
-  box-shadow: 0 8px 24px rgb(0 0 0 / 0.18);
-  transform: translateY(-50%);
-  animation: pd-tray-in 0.16s ease-out;
+  display: grid;
+  grid-template-columns: 0fr;
+  margin-left: 0;
+  opacity: 0;
+  transition:
+    grid-template-columns 0.24s ease,
+    margin-left 0.24s ease,
+    opacity 0.18s ease;
+}
+
+.pd-ratio.is-open .pd-ratio-tray {
+  grid-template-columns: 1fr;
+  margin-left: 6px;
+  opacity: 1;
+}
+
+.pd-ratio-tray-inner {
+  min-width: 0;
+  overflow: hidden;
+}
+
+.pd-ratio-tray.is-settled .pd-ratio-tray-inner {
+  overflow: visible;
 }
 
 .pd-ratio-tray .pd-segmented {
   flex-wrap: nowrap;
-}
-
-@keyframes pd-tray-in {
-  from {
-    opacity: 0;
-    transform: translate(-8px, -50%);
-  }
 }
 
 /* Shuffle tools in the centre of the top bar. */
@@ -929,6 +938,37 @@
   display: flex;
   align-items: center;
   gap: 6px;
+  margin-inline: auto;
+  max-width: 240px;
+  transition: max-width 0.24s ease, opacity 0.18s ease;
+}
+
+/* Narrow windows have no room for the open ratio choices and the shuffle tools side by side: the shuffle
+   tools fold away while the choices are open and come back when they fold (the top bar never wraps). */
+@media (max-width: 1099px) {
+  .pd-topbar:has(.pd-ratio.is-open) .pd-shuffle-tools {
+    max-width: 0;
+    opacity: 0;
+    overflow: hidden;
+    visibility: hidden;
+  }
+}
+
+@media (max-width: 819px) {
+  .pd-topbar:has(.pd-ratio.is-open) .pd-brand-tool {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+    white-space: nowrap;
+  }
+}
+
+@media (max-width: 1279px) {
+  .pd-badge-long {
+    display: none;
+  }
 }
 
 .pd-icon-btn--strong {

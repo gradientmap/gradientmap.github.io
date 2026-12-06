@@ -47,7 +47,7 @@ Right panel: inspector showing only what applies now:
              Each section has its own shuffle and reset buttons. Advanced settings behind "More settings".
 ```
 
-- The ratio picker starts folded as a chip showing the current ratio. Clicking it slides the choices out to the right, over the top bar; they fold away about 2.5 seconds after the pointer leaves, when focus moves elsewhere, or on Escape.
+- The ratio picker starts folded as a chip showing the current ratio. Clicking it opens the choices inside the top bar, pushing the shuffle buttons aside (on narrow windows the shuffle buttons fold away while the choices are open); they fold away about 2.5 seconds after the pointer leaves, when focus moves elsewhere, or on Escape, and the shuffle buttons move back.
 - Shuffle lives in the centre of the top bar as icon buttons: Shuffle, 9 variations, Shuffle options. Icon-only buttons explain themselves in a tooltip on hover or keyboard focus (name, short description, shortcut).
 - Tools that need more room open as floating windows, like Photoshop panels: draggable by the title bar, closed with × or Escape, never blocking the editor. Shuffle options is the first (what to shuffle, Nudge–Wild); step 1.5 adds its deeper controls there.
 - In phase 2 the bottom dock grows a timeline; leave room for it.
