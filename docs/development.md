@@ -34,6 +34,7 @@ The site is a multi-page Vite build. Each page has its own HTML file and entry s
 | `/` | `index.html` | `src/home/main.tsx` |
 | `/sunset/` | `sunset/index.html` | `src/tools/sunset/main.tsx` |
 | `/dev/engine.html` (dev server only) | `dev/engine.html` | `src/dev/engine.ts` |
+| `/dev/freeform.html` (dev server only, temporary) | `dev/freeform.html` | `src/tools/sunset/prototype/main.tsx` |
 
 A new tool gets a new folder with an `index.html`, an entry in `build.rollupOptions.input` in `vite.config.ts`, and its code in `src/tools/<tool>/`.
 
@@ -151,6 +152,17 @@ Shared by every tool. Controls are built from the settings definition, so a tool
 Placeholders for later steps (types, presets, library, history, variations, colour tools, adjustments) are real buttons that say which step brings them. Sunset currently uses a demo settings definition (`src/tools/sunset/demo.ts`, stored as tool `sunset-demo`) that drives the engine's test pattern; step 1.1 replaces it.
 
 Accessibility rules the kit follows: real buttons, inputs and labels; icon buttons have names; text contrast at least 4.5:1 and control outlines (`--border-strong`) at least 3:1 in both themes; everything works by keyboard with a visible focus ring; per-setting reset and lock buttons appear on hover or keyboard focus on computers and are always shown on touch screens; a locked setting always shows its lock.
+
+## Sunset Freeform blending (`src/tools/sunset/freeform`)
+
+Step 1.1 prototype. Three ways to blend colour points, each a direct-colour generator on the shared engine:
+
+| File | What it does |
+| --- | --- |
+| `points.ts` | The colour point (x, y from 0 to 1, OKLCH colour, spread 0.25–3, up to 8 points), packing points into uniforms, how the 0–1 softness slider maps onto each method, a TypeScript copy of each method's weights for the tests, and the smooth-surface solver. |
+| `blend.ts` | The three generators: **Soft cells** (each colour holds an area; weights fall off exponentially with a smoothed distance, so edges are equally soft however far apart points are), **Smooth inverse distance** (classic inverse-distance weights with a smoothing radius), **Smooth surface** (thin-plate spline solved on the CPU when points change; weights are kept above zero so no colours outside the palette appear). All three share one OKLCH blend: lightness and chroma are averaged, the hue follows the vivid colours, and chroma drops only where two nearly opposite hues cancel, so the hue never flips in a hard line. |
+
+Distances are measured in distance units (the shorter side is 1), so a point's influence stays round at every ratio. The temporary page `/dev/freeform.html` (code in `src/tools/sunset/prototype/`) shows the methods side by side with draggable points, softness, spread, test palettes and ratios. It is served by the dev server only and is never built. Delete the prototype folder and the page once the editor uses the chosen method.
 
 ## Homepage (`src/home`) and the tool list
 
