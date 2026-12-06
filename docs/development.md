@@ -68,6 +68,30 @@ git config user.email "<id>+<username>@users.noreply.github.com"
 
 Find your own noreply address on github.com under **Settings → Emails** ("Keep my email addresses private"). Turning on "Block command line pushes that expose my email" there adds a safety net.
 
+## Shared engine (`src/core`)
+
+The parts every tool builds on. `src/core` and `src/ui` never import from `src/tools/` (a test checks this).
+
+| File | What it does |
+| --- | --- |
+| `color.ts` | OKLCH colours, hex in and out (always round-trips exactly), pulling out-of-range colours back into sRGB. |
+| `settings.ts` | The settings definition. A tool declares each setting once with `number`, `choice`, `toggle` or `color` inside `defineSettings`. Defaults, clean-up of stored values, quality limits and visibility all come from it. |
+| `design.ts` | The versioned design format: `defineDesignFormat` with the tool's settings, its data and its upgrade steps. `parse` upgrades and checks any stored design. |
+| `store.ts` | `createDesignStore`: a Zustand store with undo and redo (100 steps), gestures that group a drag into one step, resets, and locks (kept outside undo). |
+| `storage.ts` | On-device storage in IndexedDB (database `procedural-designs`, keys start with the tool id). `memoryStorage` is the stand-in used by tests. |
+| `autosave.ts` | Saves the current design and locks shortly after each change and when the page is hidden; `restoreAutosave` brings it back on open. |
+| `library.ts` | Named designs, built-in presets (read-only), saved palettes, and backup export and import (merges by id, newer wins). |
+
+### Changing what a design stores
+
+Users' autosaves, library items and backups hold older designs, so every change to the stored shape needs an upgrade step:
+
+1. Raise `version` in the tool's `defineDesignFormat`.
+2. Add an upgrade step keyed by the old version, for example `upgrades: { 3: (doc) => ({ ...doc, settings: { ...renamed } }) }`. It receives a copy of the stored JSON and returns it in the new shape.
+3. Add a test that opens a stored document from the old version, written out as JSON (see `src/core/testing/demo-format.ts` and `design.test.ts`).
+
+Missing settings get their default when a design is read, so the step for a newly added setting can return the document unchanged; it still gets a version and a test, as the engine rules say. Renaming or removing a setting must move or convert its value in the step, because settings with unknown ids are dropped when a design is read.
+
 ## Tests
 
-Vitest runs every `*.test.ts` file in `src/`, `config/` and `scripts/`. The tests that must exist are listed in `.claude/rules/engine.md`.
+Vitest runs every `*.test.ts` file in `src/`, `config/` and `scripts/`. The tests that must exist are listed in `.claude/rules/engine.md`. `src/core/testing/demo-format.ts` is a small made-up tool used only by the core tests.
