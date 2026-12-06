@@ -433,7 +433,8 @@
   touch-action: none;
 }
 
-.sunset-chip-colour[aria-pressed='true'] {
+.sunset-chip-colour[aria-pressed='true'],
+.sunset-chip-colour[aria-checked='true'] {
   box-shadow:
     0 0 0 2px var(--panel),
     0 0 0 4px var(--accent);
@@ -466,6 +467,17 @@
 
 .sunset-dock--compact .sunset-gdock-palette {
   margin-left: 0;
+}
+
+/* Soft shape's background picker: plain buttons, nothing to drag. */
+.sunset-gdock-bg {
+  margin-left: 0;
+}
+
+.sunset-gdock-bg .sunset-chip-colour {
+  cursor: pointer;
+  touch-action: manipulation;
+  font-size: 12px;
 }
 
 @media (pointer: coarse) {

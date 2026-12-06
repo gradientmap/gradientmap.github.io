@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { createDoubleTap, nudgeSpot, spotInBox, spreadFromDistance } from './geometry.ts';
+import { createDoubleTap, insidePolygon, nudgeSpot, spotInBox, spreadFromDistance } from './geometry.ts';
 
 describe('on-canvas handle maths', () => {
   const box = { left: 100, top: 50, width: 400, height: 500 };
@@ -32,5 +32,20 @@ describe('on-canvas handle maths', () => {
     expect(tap.press(1400, 20, 15)).toBe(false);
     expect(tap.press(2000, 20, 15)).toBe(false);
     expect(tap.press(2100, 90, 15)).toBe(false);
+  });
+
+  it('tells inside from outside a closed outline, with holes where it crosses itself', () => {
+    const square = [
+      { x: 0.2, y: 0.2 },
+      { x: 0.8, y: 0.2 },
+      { x: 0.8, y: 0.8 },
+      { x: 0.2, y: 0.8 },
+    ];
+    expect(insidePolygon(square, { x: 0.5, y: 0.5 })).toBe(true);
+    expect(insidePolygon(square, { x: 0.9, y: 0.5 })).toBe(false);
+    const bowtie = [square[0], square[2], square[1], square[3]];
+    // The crossed outline has a left and a right lobe; above the crossing is outside.
+    expect(insidePolygon(bowtie, { x: 0.3, y: 0.5 })).toBe(true);
+    expect(insidePolygon(bowtie, { x: 0.5, y: 0.3 })).toBe(false);
   });
 });

@@ -1,6 +1,6 @@
 /**
- * Sunset: the editor shell from the interface kit, with the gradient types (Freeform, Classic, Blobs and
- * Flow; Soft shape arrives in the second part of step 1.3), their presets, the on-canvas editors, the
+ * Sunset: the editor shell from the interface kit, with the gradient types (Freeform, Classic, Blobs, Flow
+ * and Soft shape), their presets, the on-canvas editors, the
  * gradient bar and the colour tools.
  */
 import { useEffect, useMemo, useRef, useState } from 'react';
@@ -23,7 +23,7 @@ import { WebGLMissing } from '../../ui/WebGLMissing.tsx';
 import { SunsetProvider } from './context.tsx';
 import { colourLock, pointLock, SUNSET_SPECTRUM, sunsetFormat, sunsetScene, type SunsetData } from './design.ts';
 import { resetSectionData, sectionLockKeys } from './edit.ts';
-import { Inspector, LeftPanel, PointPanel, SunsetCanvas, SunsetDock, TypePicker } from './panels.tsx';
+import { Inspector, LeftPanel, OutlinePanel, PointPanel, SunsetCanvas, SunsetDock, TypePicker } from './panels.tsx';
 import { SUNSET_PRESETS } from './presets.ts';
 import { shuffleSunsetData } from './shuffle.ts';
 
@@ -119,6 +119,7 @@ function SunsetEditor() {
               content: (
                 <>
                   {design.settings.type === 'freeform' && <PointPanel headingLevel={3} />}
+                  {design.settings.type === 'softshape' && <OutlinePanel headingLevel={3} />}
                   <SectionPanel sectionId="shape" hideTitle />
                 </>
               ),

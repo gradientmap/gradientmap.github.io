@@ -197,22 +197,24 @@ export function createRenderer(canvas: HTMLCanvasElement | OffscreenCanvas): Ren
     // 1. Generator.
     const gen = program(`gen:${generator.kind}:${generator.id}`, () => generatorShader(generator, storage.linear));
     gen.set(base);
+    // Each texture's unit is made active before it is uploaded: uploading binds to the active unit, and
+    // would otherwise replace the texture bound there for the previous name.
     let unit = 0;
     if (generator.kind === 'map') {
       const stops = generator.gradientMap(input);
       const key = JSON.stringify(stops);
       const texture = dataTexture('u_gradientMap');
+      bindTexture(unit, texture);
       if (key !== lutKey) {
         uploadDataTexture(gl!, texture, gradientLut(stops));
         lutKey = key;
       }
-      bindTexture(unit, texture);
       gen.set({ u_gradientMap: unit++ });
     }
     for (const [name, data] of Object.entries(generator.textures?.(input, frame) ?? {})) {
       const texture = dataTexture(`${generator.id}:${name}`);
-      uploadDataTexture(gl!, texture, data);
       bindTexture(unit, texture);
+      uploadDataTexture(gl!, texture, data);
       gen.set({ [name]: unit++ });
     }
     if (generator.uniforms) gen.set(generator.uniforms(input, frame));

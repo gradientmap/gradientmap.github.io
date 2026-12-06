@@ -94,6 +94,17 @@ The owner supplied seven reference pictures. Sunset recreates each look as its o
 | Purple top, orange bottom with vertical spikes | Classic linear + warp with vertical stretch, blur, grain |
 | Crinkled holographic foil | Foil (phase 1.5) |
 
+**Check after step 1.3** (each look built in the app by eye; foil waits for 1.5):
+
+| Look | Result and recipe |
+| --- | --- |
+| S-shape on purple | Works: the **S-curve** preset (Soft shape, edge blur 0.45, fill angle 200°, fine grain). |
+| Flames | Works: the **Flames** preset (Flow, stretch 0.85, direction 180°, ramp 0.65). |
+| Clouds | Works with Flow: complexity about 0.15, sharpness 0, size 0.7, pastel purple, pink, yellow and cream stops, fine grain. With Blobs the colours must sit in the upper half of the bar, because blobs only use that half (the lower end is the background); many large blobs average into one flat colour. |
+| Dark swirls, thin bands | Works: Flow complexity 0.8, size 1.6, sharpness 0.15; dark stops with orange and red stops 3% apart around 0.5 and 0.78. |
+| Rainbow with a black wave | Works: Flow with rainbow stops and two black stops close together in the middle, direction 180° and **ramp 0.9** so the rainbow runs top to bottom; coarse grain (size 3, amount 0.3). Without the ramp, Flow mostly shows the middle of the bar. |
+| Purple top, orange spikes | Works: Classic linear 180°, warp on with amount 0.7, **size 0.3**, direction 0°, stretch 1, blur 0.15, grain. Larger warp sizes give broad waves instead of spikes. |
+
 ## 10. Later phases
 
 - **1.5 Foil:** treat noise as a bumpy surface, light it (highlights, soft shadows) and add angle-based rainbow colour. Build the lighting as a reusable piece of the effects stack.

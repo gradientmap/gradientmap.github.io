@@ -1,15 +1,17 @@
 /**
  * Sunset's panels for the editor shell: the type picker with presets, the canvas with the current type's
- * handles, the inspector (selected point for Freeform, then Shape, Effects and Adjust) and the Colours dock
+ * handles, the inspector (selected point for Freeform or the outline for Soft shape, then Shape, Effects
+ * and Adjust) and the Colours dock
  * the current type uses (colours.tsx for Freeform points, gradient.tsx for the gradient bar).
  */
-import { useId, useState } from 'react';
+import { useId, useMemo, useState } from 'react';
 import { oklchToHex } from '../../core/color.ts';
 import { sizeForRatio } from '../../core/render/tiles.ts';
 import type { QualityLevel } from '../../core/settings.ts';
 import type { Renderer } from '../../core/render/renderer.ts';
 import { DirectionLayer } from '../../ui/canvas/DirectionLayer.tsx';
 import { PointLayer, type CanvasHandle } from '../../ui/canvas/PointLayer.tsx';
+import { ShapeLayer } from '../../ui/canvas/ShapeLayer.tsx';
 import { ColorField } from '../../ui/controls/ColorField.tsx';
 import { SectionPanel } from '../../ui/controls/SectionPanel.tsx';
 import { ValueSlider } from '../../ui/controls/ValueSlider.tsx';
@@ -21,20 +23,34 @@ import { Tabs } from '../../ui/Tabs.tsx';
 import { comingLater } from '../../ui/toast.tsx';
 import { ColoursDock } from './colours.tsx';
 import { useSelected, useSunset, useSunsetActions, useSunsetState } from './context.tsx';
-import { MAX_POINTS, pointLock, SPREAD_MAX, SPREAD_MIN, SUNSET_TYPES, sunsetScene, usesStops, type SunsetType, type SunsetValues } from './design.ts';
-import { canAddPoint, canRemovePoint } from './edit.ts';
+import {
+  MAX_POINTS,
+  MAX_SHAPE_POINTS,
+  MIN_SHAPE_POINTS,
+  OUTLINE_LOCK,
+  pointLock,
+  SPREAD_MAX,
+  SPREAD_MIN,
+  SUNSET_TYPES,
+  sunsetScene,
+  usesStops,
+  type SunsetType,
+  type SunsetValues,
+} from './design.ts';
+import { canAddPoint, canAddShapeDot, canRemovePoint, canRemoveShapeDot } from './edit.ts';
 import { PercentField } from './fields.tsx';
 import { GradientDock } from './gradient.tsx';
 import { presetsFor } from './presets.ts';
 import { classicFromKnob, classicKnob } from './types/classic.ts';
+import { SHAPE_MAX, shapeCurve } from './types/softshape.ts';
 
 /** Ring radius at spread 1 on the canvas, in units of the shorter side. */
 const RING_UNIT = 0.16;
 /** Caption size: the longest side used to describe the canvas, as in the mockup (1080 × 1920). */
 const CAPTION_SIDE = 1920;
 
-/** The mockup's mini previews for each type tile. Soft shape arrives in the second part of step 1.3. */
-const TILES: readonly { id: SunsetType | 'soft'; label: string; preview: string }[] = [
+/** The mockup's mini previews for each type tile. */
+const TILES: readonly { id: SunsetType; label: string; preview: string }[] = [
   { id: 'classic', label: 'Classic', preview: 'linear-gradient(160deg, #5B2A86, #E8456B 55%, #FFC93C)' },
   {
     id: 'freeform',
@@ -48,7 +64,7 @@ const TILES: readonly { id: SunsetType | 'soft'; label: string; preview: string 
     preview: 'radial-gradient(circle at 30% 35%, #E8456B, rgba(232,69,107,0) 50%), radial-gradient(circle at 70% 70%, #F7931E, rgba(247,147,30,0) 50%), #3B1D63',
   },
   { id: 'flow', label: 'Flow', preview: 'linear-gradient(100deg, #1E0B35 0%, #C2187A 28%, #1E0B35 46%, #F7931E 70%, #1E0B35 92%)' },
-  { id: 'soft', label: 'Soft shape', preview: 'radial-gradient(ellipse 32% 62% at 50% 55%, #FFC93C, #E8456B 55%, rgba(232,69,107,0) 80%), #4B3FD8' },
+  { id: 'softshape', label: 'Soft shape', preview: 'radial-gradient(ellipse 32% 62% at 50% 55%, #FFC93C, #E8456B 55%, rgba(232,69,107,0) 80%), #4B3FD8' },
 ];
 
 const typeLabel = (type: string) => SUNSET_TYPES.find((t) => t.value === type)?.label ?? type;
@@ -69,7 +85,7 @@ export function TypePicker({ headingLevel = 2 }: { headingLevel?: 2 | 3 }) {
               type="button"
               className="pd-tile"
               aria-pressed={t.id === type}
-              onClick={() => (t.id === 'soft' ? comingLater('Soft shape', '1.3 (second part)') : actions.setType(t.id))}
+              onClick={() => actions.setType(t.id)}
             >
               <span className="pd-tile-preview" aria-hidden="true" style={{ background: t.preview }} />
               {t.label}
@@ -156,6 +172,32 @@ function ClassicHandles({ hidden }: { hidden: boolean }) {
   );
 }
 
+/** Soft shape's outline: dots to bend it, drag inside to move it, double-click to add a dot. */
+function SoftShapeHandles({ hidden }: { hidden: boolean }) {
+  const { selection, selectDot } = useSunset();
+  const actions = useSunsetActions();
+  const data = useSunsetState((s) => s.design.data);
+  const ratio = useSunsetState((s) => s.design.ratio);
+  const locked = useSunsetState((s) => s.locks.includes(OUTLINE_LOCK));
+  const dots = data.shape.dots;
+  const curve = useMemo(() => shapeCurve(dots, ratio), [dots, ratio]);
+  return (
+    <ShapeLayer
+      dots={dots.map((d, i) => ({ id: d.id, x: d.x, y: d.y, label: `Outline dot ${i + 1}` }))}
+      curve={curve}
+      selectedId={selection.dotId}
+      onSelect={selectDot}
+      onMove={actions.moveDot}
+      onMoveAll={actions.moveShape}
+      onAdd={canAddShapeDot(data) ? (spot) => void actions.addDotAt(spot) : undefined}
+      onRemove={canRemoveShapeDot(data) ? actions.removeDot : undefined}
+      overshoot={SHAPE_MAX - 1}
+      locked={locked}
+      hidden={hidden}
+    />
+  );
+}
+
 function FreeformPoints({ hidden }: { hidden: boolean }) {
   const { selection, selectPoint } = useSunset();
   const actions = useSunsetActions();
@@ -192,12 +234,13 @@ export function SunsetCanvas({ ready, quality, onRenderer }: { ready: boolean; q
   const scene = sunsetScene(design, quality);
   const caption = sizeForRatio(design.ratio, CAPTION_SIDE);
   const type = design.settings.type;
-  const hasHandles = type === 'freeform' || type === 'classic';
-  const handleWord = type === 'freeform' ? 'points' : 'handles';
+  const hasHandles = type === 'freeform' || type === 'classic' || type === 'softshape';
+  const handleWord = type === 'freeform' ? 'points' : type === 'softshape' ? 'outline' : 'handles';
 
   let hint = '';
   if (type === 'freeform') hint = design.data.points.length >= MAX_POINTS ? 'up to 8 points' : `${touch ? 'double-tap' : 'double-click'} empty space to add a point`;
   else if (type === 'classic') hint = 'drag the centre, or the end for angle and size';
+  else if (type === 'softshape') hint = `drag a dot to bend the shape, inside it to move it, ${touch ? 'double-tap' : 'double-click'} to add a dot`;
 
   return (
     <CanvasStage
@@ -217,6 +260,7 @@ export function SunsetCanvas({ ready, quality, onRenderer }: { ready: boolean; q
       {ready && <PreviewCanvas scene={scene} ratio={design.ratio} quality={quality} label="Gradient preview" onRenderer={onRenderer} />}
       {ready && type === 'freeform' && <FreeformPoints hidden={hidden} />}
       {ready && type === 'classic' && <ClassicHandles hidden={hidden} />}
+      {ready && type === 'softshape' && <SoftShapeHandles hidden={hidden} />}
     </CanvasStage>
   );
 }
@@ -307,11 +351,68 @@ export function PointPanel({ headingLevel = 2 }: { headingLevel?: 2 | 3 }) {
   );
 }
 
+/** Soft shape's outline in the inspector: what the dots do, the selected dot, lock and remove. */
+export function OutlinePanel({ headingLevel = 2 }: { headingLevel?: 2 | 3 }) {
+  const actions = useSunsetActions();
+  const { selection } = useSunset();
+  const data = useSunsetState((s) => s.design.data);
+  const locked = useSunsetState((s) => s.locks.includes(OUTLINE_LOCK));
+  const Heading = headingLevel === 2 ? 'h2' : 'h3';
+  const headingId = useId();
+  const dots = data.shape.dots;
+  const index = dots.findIndex((d) => d.id === selection.dotId);
+  const dot = index >= 0 ? dots[index] : null;
+  return (
+    <section className="pd-section sunset-outline" aria-labelledby={headingId}>
+      <div className="pd-section-head">
+        <Heading id={headingId} className="pd-section-title">
+          {dot ? `Outline dot ${index + 1}` : 'Outline'}
+        </Heading>
+        <span className="pd-section-tools">
+          <button
+            type="button"
+            className="pd-mini pd-mini--filled pd-lock"
+            aria-label="Lock the outline"
+            aria-pressed={locked}
+            title={locked ? 'Locked: shuffle leaves the shape alone' : 'Lock so shuffle leaves the shape alone'}
+            onClick={() => actions.toggleLock(OUTLINE_LOCK)}
+          >
+            {locked ? <LockIcon size={13} /> : <UnlockIcon size={13} />}
+          </button>
+        </span>
+      </div>
+      {dot ? (
+        <>
+          <div className="sunset-point-grid">
+            <PercentField label="X" value={dot.x} onChange={(x) => actions.moveDot(dot.id, { x, y: dot.y })} />
+            <PercentField label="Y" value={dot.y} onChange={(y) => actions.moveDot(dot.id, { x: dot.x, y })} />
+          </div>
+          <button
+            type="button"
+            className="pd-btn"
+            disabled={!canRemoveShapeDot(data)}
+            title={canRemoveShapeDot(data) ? 'Remove this dot (Delete)' : `The outline keeps at least ${MIN_SHAPE_POINTS} dots`}
+            onClick={() => actions.removeDot(dot.id)}
+          >
+            Remove dot
+          </button>
+        </>
+      ) : (
+        <p className="pd-small pd-quiet">
+          Drag a dot on the canvas to bend the shape, or drag inside the shape to move it. Double-click (or double-tap) to add a dot; the outline holds {MIN_SHAPE_POINTS} to{' '}
+          {MAX_SHAPE_POINTS} dots ({dots.length} now).
+        </p>
+      )}
+    </section>
+  );
+}
+
 export function Inspector() {
   const type = useSunsetState((s) => s.design.settings.type);
   return (
     <>
       {type === 'freeform' && <PointPanel />}
+      {type === 'softshape' && <OutlinePanel />}
       <SectionPanel sectionId="shape" headingLevel={2} />
       <SectionPanel sectionId="effects" headingLevel={2} />
       <div className="pd-section sunset-adjust">
