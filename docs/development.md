@@ -83,7 +83,10 @@ The parts every tool builds on. `src/core` and `src/ui` never import from `src/t
 | `autosave.ts` | Saves the current design and locks shortly after each change and when the page is hidden; `restoreAutosave` brings it back on open. |
 | `library.ts` | Named designs, built-in presets (read-only), saved palettes, and backup export and import (merges by id, newer wins). |
 | `palette.ts` | Palette tools on OKLCH colours: blending two colours, harmonies (similar, opposite, triadic, random) around locked colours with a warm/cool, dark/light and muted/vivid mood, reordering dark to light, shifting hues, and the colours of a picture (k-means in OKLab with a fixed seed, so the same picture always gives the same colours). |
-| `shuffle.ts` | Basic shuffle: new values inside each setting's shuffle range, never touching locked settings; `amount` goes from a nudge to anywhere in the range. Step 1.5 builds the full shuffle on it. |
+| `shuffle.ts` | Shuffle: new values inside each setting's shuffle range, never touching locked settings; `amount` goes from a nudge (0.05) to wild (1). Scopes say what a shuffle changes: Everything (all sections except settings marked `shuffleAlone`, plus a new seed) or a list of sections. `shuffleDesign` shuffles a whole design in a scope and calls the tool's data hook once per section, so the tool can shuffle its own data (Sunset's palette and points). Colour modes (`ColourShuffle`): New colours in a harmony and mood, Reorder, or Shift hues. |
+| `repeats.ts` | Near-repeat check: each shuffle result is drawn as a 16×16 thumbnail and compared in OKLab with the current design and the last history items. Too close, and another try is made (up to 6). The allowed distance grows with the intensity, so a nudge may stay close but a wild shuffle must look new. |
+| `strip.ts` | The history strip store: shuffles and variations in order, starring, clearing unstarred items. Kept on the device (IndexedDB key `<tool>:history`); unstarred items beyond 60 drop off oldest first, starred ones stay. Stored designs are upgraded on load; unreadable ones are skipped. Holds designs only, never images. |
+| `link.ts` | Shareable links: `#design=1.<data>`, where the data is the design (tool, version, seed, ratio, settings, data, nothing else) as JSON, compressed with the browser's own `CompressionStream` (deflate-raw) and written in URL-safe base64. The `1` is the link format version. Opening a link upgrades older designs; damaged links, links from a newer version and links for another tool give a clear message. Unpacking stops at 512 KB. |
 
 ### Rendering engine (`src/core/render`)
 
@@ -138,7 +141,7 @@ Shared by every tool. Controls are built from the settings definition, so a tool
 | `base.css` | Inter and the theme colours from `docs/ui-spec.md`. Each colour is written once as `light-dark(light, dark)`; the theme picks one. A tool sets its own `--accent`, `--on-accent` and `--accent-soft` (Sunset's are in `src/tools/sunset/sunset.css`). |
 | `kit.css` | Styles for controls and the layout shells. Phone layout below 760 px wide; touch screens and the phone layout get 44 px buttons. |
 | `theme.ts` | Auto (follow the system), Light or Dark, remembered on this device (localStorage `procedural-designs:theme`) and set as `<html data-theme>`. Call `initTheme()` before the first render. |
-| `editor.tsx` | `EditorProvider` hands the tool's store and settings to every control; `useDesign` reads from the store. Also holds shuffle strength and scope. A tool with its own design data (Sunset's palette and points) passes `data` hooks, so shuffle, lock-all and section reset include that data too. `useGesture` turns a drag into one undo step. |
+| `editor.tsx` | `EditorProvider` hands the tool's store and settings to every control; `useDesign` reads from the store. Also holds shuffle (strength, scope, colour mode, near-repeat avoidance, one undo step per shuffle, recording into the history strip), `variants()` for the variations grid, `openDesign` (open a design as one undo step), and which design is being compared. A tool with its own design data (Sunset's palette and points) passes `data` hooks, so shuffle, lock-all and section reset include that data too. `useGesture` turns a drag into one undo step. |
 | `controls/ColorField.tsx` | Swatch with the browser's colour picker plus a hex box (Enter or leaving the box applies it). One picker session is one undo step. |
 | `controls/GradientBar.tsx` | The gradient bar with draggable stops: drag to move, double-click or double-tap to add, arrows/Home/End to move, Delete to remove, Escape to let go. `positionOnBar` and `overBar` let a tool drop things onto it (Sunset drops palette colours). |
 | `canvas/DirectionLayer.tsx` | A centre handle and a knob joined by a dashed line, for direction and size (Classic). A knob outside the canvas is drawn at the edge. Arrows move the focused handle. |
@@ -149,14 +152,23 @@ Shared by every tool. Controls are built from the settings definition, so a tool
 | `controls/SectionPanel.tsx` | A whole section: title with shuffle, lock-all and reset buttons, then its rows. A toggle that other settings depend on becomes a card (Grain with its amount and size). Settings marked `advanced: true` wait behind "More settings". A setting's `when` can be one condition or a list (all must hold), so a setting can depend on the type and on a toggle at once. Settings marked `shuffleAlone` (Sunset's type) are skipped by "Shuffle everything" and change only when their own section is shuffled. |
 | `shell/EditorLayout.tsx` | The desktop and phone shells. Tools fill the slots: canvas, left panel, dock, inspector, phone tabs. |
 | `shell/TopBar.tsx`, `RatioPicker.tsx`, `QualityBadge.tsx`, `ThemeButton.tsx`, `UndoRedo.tsx` | Top bar parts. The ratio chip unfolds on click and folds 2.5 s after the pointer leaves; ratio changes are undoable; the quality badge shows Full or Simple, lets you override it and re-runs the speed test (on phones it also holds the theme choice). |
-| `shell/Shuffle.tsx` | Shuffle icon buttons for the top bar and the floating Shuffle window (scope, nudge–wild strength), phone action row, history strip placeholder. |
+| `shell/Shuffle.tsx` | Shuffle icon buttons for the top bar (Shuffle, 9 variations, Shuffle options) and the floating Shuffle window (what to shuffle, Nudge to Wild, colour mode with harmony and mood), plus the phone action row. |
+| `shell/HistoryStrip.tsx` | The history strip under the canvas: a thumbnail per shuffle or variation, click to go back (one undo step), star to keep, "Compare with starred", and Clear (unstarred only, asks first). |
+| `shell/Compare.tsx` | Compare: the starred design laid over the preview with a divider to drag (or arrow keys), Escape or "Done comparing" to close. |
+| `shell/Variations.tsx` | The 9 variations dialog: a big preview of the selected one, a 3×3 grid, arrows or 1–9 to pick, "Shuffle 9 again", "More like this" (the next round around the selected one), and "Use variation N". All nine go into the history strip. On the phone it fills the screen. |
+| `library/LibraryPanel.tsx` | The Library tab: search, Copy link, My designs (save, open, rename, duplicate, replace, delete), saved palettes, built-in presets (read-only, can be copied), and backup export and import. |
+| `links.ts` | Copy link (with a box to copy by hand where the clipboard is not allowed) and opening a link: the design opens as one undo step and the `#` part is cleared from the address. |
+| `thumbnails.ts`, `DesignThumb.tsx` | Small pictures of designs (history strip, variations, library) drawn one at a time by a shared hidden renderer and kept in memory only. |
+| `Dialog.tsx` | A modal dialog on the browser's own `<dialog>`: Escape or a click outside closes it. |
+| `controls/Segmented.tsx` | A row of buttons that work as one radio choice. |
+| `explore.css` | Styles for the history strip, compare, variations, library and menus. |
 | `Tooltip.tsx` | `TipButton`: icon button with a tooltip (name, description, shortcut) on hover or keyboard focus; Escape hides it. |
 | `FloatingPanel.tsx` | Floating tool windows: drag by the title bar, close with × or Escape, position kept while the page is open. |
 | `shell/CanvasStage.tsx` | Fits the canvas to the space in the design's ratio and draws the preview with the shared renderer. |
 | `hooks.ts` | Ctrl+Z / Ctrl+Shift+Z (or Ctrl+Y) and Space to shuffle; text fields keep their own. |
 | `toast.tsx` | Short messages such as "Undone: Warp", read out by screen readers. `comingLater()` is used by placeholder buttons. |
 
-Placeholders for later steps (library, history, variations, adjustments) are real buttons that say which step brings them.
+Placeholders for later steps (export) are real buttons that say which step brings them.
 
 Accessibility rules the kit follows: real buttons, inputs and labels; icon buttons have names; text contrast at least 4.5:1 and control outlines (`--border-strong`) at least 3:1 in both themes; everything works by keyboard with a visible focus ring; per-setting reset and lock buttons appear on hover or keyboard focus on computers and are always shown on touch screens; a locked setting always shows its lock.
 
@@ -170,8 +182,8 @@ Accessibility rules the kit follows: real buttons, inputs and labels; icon butto
 | `presets.ts` | The built-in presets (4 Freeform, 3 Classic, 2 Blobs, 4 Flow). Each is a whole design with a fixed seed, kept in the library as a read-only item; picking one keeps the current ratio and is one undo step. |
 | `gradient.tsx` | The gradient dock for Classic, Blobs and Flow: the bar, Even spacing, Reverse, the selected stop's colour, place and opacity, and palette chips that can be clicked (recolour the selected stop) or dragged onto the bar (new stop). |
 | `fields.tsx` | Small shared fields (the percentage box). |
-| `shuffle.ts` | Shuffle for the palette (a random harmony, locked colours kept) and the points (new places and spreads, locked points kept), from nudge to wild. |
-| `context.tsx` | The selected point or colour, and the actions the panels call (each one undo step). |
+| `shuffle.ts` | Shuffle for Sunset's data: the palette in the chosen colour mode (new colours in a harmony and mood, reorder, or shift hues; locked colours kept) and the points (new places and spreads, locked points kept), from nudge to wild. Sunset's shuffle scopes (Everything, Colours, Composition, Effects, Type) are declared in `SunsetApp.tsx`. |
+| `context.tsx` | The selected point or colour, and the actions the panels call (each one undo step), including opening a design from the library or history. |
 | `colours.tsx` | The colour dock: swatches, hex and picker, eyedropper, lock and remove, the palette generator window, From image, and saved palettes (in the library, on this device only). |
 | `panels.tsx` | Type picker with presets, the canvas with the right on-canvas editor for the type (points for Freeform, centre and direction handles for Classic), the dock for the type, the point inspector, and the shape, effects and adjust sections. |
 

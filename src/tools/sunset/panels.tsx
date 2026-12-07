@@ -18,9 +18,12 @@ import { LockIcon, ResetIcon, UnlockIcon } from '../../ui/icons.tsx';
 import { CanvasStage, PreviewCanvas } from '../../ui/shell/CanvasStage.tsx';
 import { ratioLabel } from '../../ui/shell/RatioPicker.tsx';
 import { Tabs } from '../../ui/Tabs.tsx';
+import type { AnyDesign } from '../../ui/editor.tsx';
+import { LibraryPanel } from '../../ui/library/LibraryPanel.tsx';
+import type { Library } from '../../core/library.ts';
 import { ColoursDock } from './colours.tsx';
 import { useSelected, useSunset, useSunsetActions, useSunsetState } from './context.tsx';
-import { MAX_POINTS, pointLock, SPREAD_MAX, SPREAD_MIN, SUNSET_TYPES, sunsetScene, usesStops, type SunsetType, type SunsetValues } from './design.ts';
+import { MAX_POINTS, pointLock, SPREAD_MAX, SPREAD_MIN, SUNSET_TYPES, sunsetScene, usesStops, type SunsetDesign, type SunsetType, type SunsetValues } from './design.ts';
 import { canAddPoint, canRemovePoint } from './edit.ts';
 import { PercentField } from './fields.tsx';
 import { GradientDock } from './gradient.tsx';
@@ -95,8 +98,20 @@ export function TypePicker({ headingLevel = 2 }: { headingLevel?: 2 | 3 }) {
   );
 }
 
-function LibraryPlaceholder() {
-  return <p className="pd-placeholder">Your saved designs and presets will live here (step 1.5). Autosave already keeps your current design on this device.</p>;
+/** The Library tab: saved designs, saved palettes, presets, Copy link and backups (shared kit panel). */
+export function SunsetLibrary() {
+  const { library } = useSunset();
+  const actions = useSunsetActions();
+  return (
+    <LibraryPanel
+      library={library as unknown as Library<AnyDesign>}
+      describe={(design) => typeLabel(String(design.settings.type))}
+      backupName="sunset-library-backup.json"
+      onOpen={(design, label) => actions.openDesign(design as SunsetDesign, label)}
+      onOpenPreset={(design, name) => actions.applyPreset(design as SunsetDesign, name)}
+      onUsePalette={(colors, name) => actions.applyColours(colors, `Palette “${name}”`)}
+    />
+  );
 }
 
 export function LeftPanel() {
@@ -109,7 +124,7 @@ export function LeftPanel() {
       onSelect={setTab}
       tabs={[
         { id: 'types', label: 'Types', content: <TypePicker /> },
-        { id: 'library', label: 'Library', content: <LibraryPlaceholder /> },
+        { id: 'library', label: 'Library', content: <SunsetLibrary /> },
       ]}
     />
   );

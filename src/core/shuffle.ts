@@ -1,9 +1,17 @@
 /**
- * Basic shuffle (step 0.4): new values for settings, inside each setting's shuffle range, never touching
- * locked settings. The full shuffle engine (colour modes, no near-repeats, variations) arrives in step 1.5
- * and builds on this.
+ * Shuffle (engine rule 3 and docs/sunset-spec.md section 5): new values for settings, inside each
+ * setting's shuffle range, never touching locked settings.
+ *
+ * - `shuffleValues` changes settings; `shuffleDesign` shuffles a whole design for a scope (everything,
+ *   or some sections), with the tool's own data (palette, points) shuffled by the tool's hook.
+ * - `amount` is the intensity, from Nudge (near 0: small moves around the current design) to Wild (1).
+ * - Colour modes say how the palette changes: new colours in a harmony, the same colours in a new order, or
+ *   all hues turned together.
+ * - Near-repeat avoidance lives in repeats.ts; the editor (src/ui/editor.tsx) puts the pieces together.
  */
 import { normalizeOklch, toGamut, type Oklch } from './color.ts';
+import type { Design, Ratio } from './design.ts';
+import { ANY_MOOD, type Harmony, type Mood } from './palette.ts';
 import type { AnySetting, SettingValue, SettingValues, SettingsDefinition } from './settings.ts';
 import { settingLock } from './store.ts';
 
@@ -96,4 +104,102 @@ export function canShuffle(definition: SettingsDefinition, ids: readonly string[
         return s.shuffle;
     }
   });
+}
+
+// ---------- Scopes, colour modes and whole designs ----------
+
+/** The id of the scope that shuffles everything (except settings marked `shuffleAlone`). */
+export const EVERYTHING = 'all';
+
+/** What one shuffle changes: everything, or the settings and tool data of some sections. */
+export interface ShuffleScope {
+  readonly id: string;
+  readonly label: string;
+  /** Sections it covers. Left out for "Everything". */
+  readonly sections?: readonly string[];
+}
+
+/** Every section as its own scope, after "Everything". Tools usually give their own, friendlier list. */
+export function defaultScopes(definition: SettingsDefinition): ShuffleScope[] {
+  return [{ id: EVERYTHING, label: 'Everything' }, ...definition.sections.map((s) => ({ id: s.id, label: s.label, sections: [s.id] }))];
+}
+
+/** A single section as a scope (the shuffle button on each section). */
+export function sectionScope(definition: SettingsDefinition, sectionId: string): ShuffleScope {
+  const section = definition.sections.find((s) => s.id === sectionId);
+  if (!section) throw new Error(`Unknown section "${sectionId}"`);
+  return { id: section.id, label: section.label, sections: [section.id] };
+}
+
+/** The settings a scope shuffles. "Everything" leaves out settings that are shuffled only on their own. */
+export function scopeSettingIds(definition: SettingsDefinition, scope: ShuffleScope): string[] {
+  if (!scope.sections) return definition.list.filter((s) => !s.shuffleAlone).map((s) => s.id);
+  return scope.sections.flatMap((id) => definition.inSection(id).map((s) => s.id));
+}
+
+export type ColourMode = 'new' | 'reorder' | 'shift';
+
+/** How shuffle changes a palette. Locked colours never change in any mode. */
+export interface ColourShuffle {
+  /** New colours in a harmony, the same colours in a new order, or every hue turned by the same amount. */
+  readonly mode: ColourMode;
+  /** For new colours: the harmony, or "any" for a different one each time. */
+  readonly harmony: Harmony | 'any';
+  /** For new colours: warm or cool, dark or light, muted or vivid. */
+  readonly mood: Mood;
+}
+
+export const DEFAULT_COLOUR_SHUFFLE: ColourShuffle = { mode: 'new', harmony: 'any', mood: ANY_MOOD };
+
+/** Name of an intensity, for labels: Nudge, Medium or Wild. */
+export function intensityName(amount: number): 'Nudge' | 'Medium' | 'Wild' {
+  return amount < 0.35 ? 'Nudge' : amount < 0.75 ? 'Medium' : 'Wild';
+}
+
+/** Options a tool's data hook receives, once per section in the scope (or once with "all"). */
+export interface DataShuffleOptions {
+  /** "all" or one section id. */
+  readonly scope: string;
+  readonly locks: readonly string[];
+  readonly random: () => number;
+  readonly amount: number;
+  readonly ratio: Ratio;
+  readonly colours: ColourShuffle;
+}
+
+/** Shuffles a tool's own data for one scope. Returns the same object when nothing changed. */
+export type DataShuffle<Data> = (data: Data, options: DataShuffleOptions) => Data;
+
+export interface DesignShuffleOptions<Data> {
+  readonly scope: ShuffleScope;
+  readonly locks: readonly string[];
+  readonly random: () => number;
+  readonly amount: number;
+  readonly colours?: ColourShuffle;
+  readonly data?: DataShuffle<Data>;
+}
+
+/**
+ * A shuffled copy of a design for one scope: its settings, then the tool's data for each section in the
+ * scope. "Everything" also picks a new seed. Locked settings and items stay exactly as they are. The same
+ * random numbers always give the same result.
+ */
+export function shuffleDesign<V extends SettingValues, Data>(
+  definition: SettingsDefinition<V>,
+  design: Design<V, Data>,
+  options: DesignShuffleOptions<Data>,
+): Design<V, Data> {
+  const { scope, locks, random } = options;
+  const amount = Math.min(1, Math.max(0, options.amount));
+  const colours = options.colours ?? DEFAULT_COLOUR_SHUFFLE;
+  const all = !scope.sections;
+  const settings = shuffleValues(definition, design.settings, { ids: scopeSettingIds(definition, scope), locks, random, amount });
+  let data = design.data;
+  if (options.data && amount > 0) {
+    for (const section of scope.sections ?? [EVERYTHING]) {
+      data = options.data(data, { scope: section, locks, random, amount, ratio: design.ratio, colours });
+    }
+  }
+  const seed = all && amount > 0 ? Math.floor(random() * 4294967296) >>> 0 : design.seed;
+  return { ...design, seed, settings, data };
 }

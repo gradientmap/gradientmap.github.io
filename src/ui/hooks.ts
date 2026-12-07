@@ -52,11 +52,12 @@ export function useUndoRedo() {
  * Space to shuffle (what the scope menu says). Text fields keep their own undo and their own Space.
  */
 export function useEditorShortcuts() {
-  const { shuffleInScope } = useEditor();
+  const { shuffleInScope, variationsOpen } = useEditor();
   const { undo, redo } = useUndoRedo();
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
-      if (e.defaultPrevented || typingTarget(e.target)) return;
+      // A dialog (9 variations) has its own keys; the editor behind it waits.
+      if (e.defaultPrevented || typingTarget(e.target) || variationsOpen) return;
       const mod = e.ctrlKey || e.metaKey;
       const key = e.key.toLowerCase();
       if (mod && !e.altKey && key === 'z') {

@@ -10,7 +10,9 @@ import { PHONE_QUERY, useEditorShortcuts, useMediaQuery } from '../hooks.ts';
 import type { QualityState } from '../quality.ts';
 import { Tabs, type TabItem } from '../Tabs.tsx';
 import { Toaster } from '../toast.tsx';
-import { HistoryStrip, PhoneActions } from './Shuffle.tsx';
+import { HistoryStrip } from './HistoryStrip.tsx';
+import { PhoneActions } from './Shuffle.tsx';
+import { VariationsDialog } from './Variations.tsx';
 import { TopBar, type ToolInfo } from './TopBar.tsx';
 
 export interface EditorSlots {
@@ -72,6 +74,7 @@ export function EditorLayout(slots: EditorSlots) {
   return (
     <>
       {phone ? <PhoneLayout {...slots} /> : <DesktopLayout {...slots} />}
+      <VariationsDialog />
       <Toaster />
     </>
   );

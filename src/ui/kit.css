@@ -1208,27 +1208,6 @@
   text-align: center;
 }
 
-.pd-history {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  justify-content: center;
-  gap: 10px 12px;
-  padding: 0 16px 12px;
-}
-
-.pd-history-slots {
-  display: flex;
-  gap: 6px;
-}
-
-.pd-history-slot {
-  width: 22px;
-  height: 30px;
-  border-radius: 4px;
-  border: 1px dashed var(--border-strong);
-}
-
 .pd-dock {
   background: var(--panel);
   border-top: 1px solid var(--border);

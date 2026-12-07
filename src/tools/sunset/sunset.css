@@ -5,6 +5,8 @@
   --accent: light-dark(#c8325e, #f0577f);
   --on-accent: light-dark(#ffffff, #1a0710);
   --accent-soft: light-dark(#fbe9ef, #33161f);
+  /* Accent as text (links such as "+ Save current"), 4.5:1 on panels in both themes. */
+  --accent-text: light-dark(#b32a53, #f57f9c);
 }
 
 .sunset-group {

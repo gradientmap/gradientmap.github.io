@@ -349,3 +349,12 @@ export function resetSectionData(sectionId: string, data: SunsetData, ratio: Rat
   }
   return data;
 }
+
+/**
+ * The locks that still apply to this data: colour and point locks whose item is gone are dropped, so a new
+ * item that reuses an id never starts locked. Setting locks always stay.
+ */
+export function liveLocks(locks: readonly string[], data: SunsetData): string[] {
+  const live = new Set([...data.palette.map((c) => `colour:${c.id}`), ...data.points.map((p) => `point:${p.id}`)]);
+  return locks.filter((k) => !(k.startsWith('colour:') || k.startsWith('point:')) || live.has(k));
+}

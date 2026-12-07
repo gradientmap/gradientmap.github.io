@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { hexToOklch, inGamut, type Oklch } from './color.ts';
 import { mulberry32 } from './render/random.ts';
 import { choice, color, defineSettings, number, toggle } from './settings.ts';
-import { canShuffle, shuffleValues, snapToStep } from './shuffle.ts';
+import { canShuffle, defaultScopes, intensityName, scopeSettingIds, sectionScope, shuffleDesign, shuffleValues, snapToStep, type DataShuffle } from './shuffle.ts';
 import { settingLock } from './store.ts';
 
 const settings = defineSettings({
@@ -110,5 +110,91 @@ describe('snapToStep', () => {
     expect(snapToStep(0.123456, 0, 1, 0.01)).toBe(0.12);
     expect(snapToStep(7, 1, 10, 2)).toBe(7);
     expect(snapToStep(12, 0, 10, 1)).toBe(10);
+  });
+});
+
+describe('shuffleDesign (scopes and locks)', () => {
+  const sectioned = defineSettings({
+    sections: [
+      { id: 'type', label: 'Type' },
+      { id: 'shape', label: 'Shape' },
+      { id: 'look', label: 'Look' },
+    ],
+    settings: [
+      choice({
+        id: 'kind',
+        label: 'Kind',
+        section: 'type',
+        default: 'a',
+        options: [
+          { value: 'a', label: 'A' },
+          { value: 'b', label: 'B' },
+        ],
+        shuffleAlone: true,
+      }),
+      number({ id: 'size', label: 'Size', section: 'shape', default: 0.5, min: 0, max: 1, step: 0.01 }),
+      number({ id: 'angle', label: 'Angle', section: 'shape', default: 90, min: 0, max: 360, step: 1 }),
+      number({ id: 'glow', label: 'Glow', section: 'look', default: 0.2, min: 0, max: 1, step: 0.01 }),
+      color({ id: 'tint', label: 'Tint', section: 'look', default: hexToOklch('#c8325e')! }),
+    ],
+  });
+  const design = { tool: 'demo', version: 1, seed: 99, ratio: { w: 1, h: 1 }, settings: sectioned.defaults(), data: { items: [1, 2, 3] } };
+  const everything = defaultScopes(sectioned)[0];
+  const shape = sectionScope(sectioned, 'shape');
+  const mix = { id: 'mix', label: 'Mix', sections: ['shape', 'look'] };
+  const seen: string[] = [];
+  /** Adds 1 to every unlocked item for "all" or "shape", and notes the scopes it was called with. */
+  const data: DataShuffle<{ items: number[] }> = (d, o) => {
+    seen.push(o.scope);
+    if (o.scope !== 'all' && o.scope !== 'shape') return d;
+    return { items: d.items.map((v, i) => (o.locks.includes(`item:${i}`) ? v : v + 1)) };
+  };
+
+  it('lists scopes and the settings each one covers; Everything leaves out shuffle-alone settings', () => {
+    expect(defaultScopes(sectioned).map((s) => s.id)).toEqual(['all', 'type', 'shape', 'look']);
+    expect(scopeSettingIds(sectioned, everything)).toEqual(['size', 'angle', 'glow', 'tint']);
+    expect(scopeSettingIds(sectioned, { id: 'x', label: 'X', sections: ['type', 'look'] })).toEqual(['kind', 'glow', 'tint']);
+  });
+
+  it('never changes locked settings or locked items, in any scope and at any intensity', () => {
+    const locks = [settingLock('size'), settingLock('tint'), 'item:1'];
+    for (const scope of [...defaultScopes(sectioned), mix]) {
+      for (const amount of [0.05, 0.5, 1]) {
+        many((seed) => {
+          const out = shuffleDesign(sectioned, design, { scope, locks, random: mulberry32(seed), amount, data });
+          expect(out.settings.size).toBe(design.settings.size);
+          expect(out.settings.tint).toEqual(design.settings.tint);
+          expect(out.data.items[1]).toBe(2);
+        });
+      }
+    }
+  });
+
+  it('keeps to its scope: a section shuffle leaves other sections, the type and the seed alone', () => {
+    const out = shuffleDesign(sectioned, design, { scope: shape, locks: [], random: mulberry32(3), amount: 1, data });
+    expect(out.seed).toBe(design.seed);
+    expect(out.settings.kind).toBe('a');
+    expect(out.settings.glow).toBe(design.settings.glow);
+    expect(out.settings.size).not.toBe(design.settings.size);
+    expect(out.data.items).toEqual([2, 3, 4]);
+  });
+
+  it('Everything picks a new seed and keeps the type; the data hook sees each section of a scope', () => {
+    seen.length = 0;
+    const out = shuffleDesign(sectioned, design, { scope: everything, locks: [], random: mulberry32(4), amount: 1, data });
+    expect(out.seed).not.toBe(design.seed);
+    expect(out.settings.kind).toBe('a');
+    shuffleDesign(sectioned, design, { scope: mix, locks: [], random: mulberry32(4), amount: 1, data });
+    expect(seen).toEqual(['all', 'shape', 'look']);
+  });
+
+  it('gives the same design for the same random numbers', () => {
+    const a = shuffleDesign(sectioned, design, { scope: everything, locks: [], random: mulberry32(8), amount: 0.6, data });
+    const b = shuffleDesign(sectioned, design, { scope: everything, locks: [], random: mulberry32(8), amount: 0.6, data });
+    expect(a).toEqual(b);
+  });
+
+  it('names intensities', () => {
+    expect([0.05, 0.5, 1].map(intensityName)).toEqual(['Nudge', 'Medium', 'Wild']);
   });
 });

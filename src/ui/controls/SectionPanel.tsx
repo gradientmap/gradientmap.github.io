@@ -11,7 +11,7 @@ import { cardOf, cardParents, shortLabel } from './format.ts';
 import { SettingRow } from './SettingRow.tsx';
 
 export function SectionTools({ sectionId, label }: { sectionId: string; label: string }) {
-  const { settings, store, shuffle, resetSection, sectionLockKeys } = useEditor();
+  const { store, shuffleSection, resetSection, sectionLockKeys } = useEditor();
   const data = useDesign((s) => s.design.data);
   const lockKeys = sectionLockKeys(sectionId, data);
   const allLocked = useDesign((s) => lockKeys.length > 0 && lockKeys.every((k) => s.locks.includes(k)));
@@ -28,7 +28,7 @@ export function SectionTools({ sectionId, label }: { sectionId: string; label: s
         className="pd-mini pd-mini--filled"
         aria-label={`Shuffle ${label}`}
         title={`Shuffle ${label}`}
-        onClick={() => shuffle(settings.inSection(sectionId).map((s) => s.id), `Shuffle ${label}`, sectionId)}
+        onClick={() => void shuffleSection(sectionId)}
       >
         <ShuffleIcon size={13} />
       </button>

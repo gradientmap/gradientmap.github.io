@@ -8,6 +8,7 @@ export function Popover({
   title,
   align = 'end',
   above = false,
+  panelClassName,
   children,
 }: {
   /** Visible button content. */
@@ -20,6 +21,8 @@ export function Popover({
   align?: 'start' | 'end';
   /** Opens upwards, for buttons near the bottom of the screen. */
   above?: boolean;
+  /** Extra class for the panel, for example "pd-menu" for a short list of actions. */
+  panelClassName?: string;
   children: (close: () => void) => ReactNode;
 }) {
   const [open, setOpen] = useState(false);
@@ -69,7 +72,7 @@ export function Popover({
       <div
         ref={panelRef}
         id={panelId}
-        className={`pd-popover pd-popover--${align}${above ? ' pd-popover--above' : ''}`}
+        className={`pd-popover pd-popover--${align}${above ? ' pd-popover--above' : ''}${panelClassName ? ` ${panelClassName}` : ''}`}
         role="dialog"
         aria-label={title}
         hidden={!open}

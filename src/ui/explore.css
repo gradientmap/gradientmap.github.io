@@ -1,0 +1,729 @@
+/* Interface kit, exploring tools (step 1.5): history strip, compare, the variations dialog, the library
+   tab and small shared pieces. Colours come from the tokens in base.css; layout follows the mockups
+   docs/ui-draft/Main.dc.html (history strip), Variations.dc.html and Library.dc.html. */
+
+/* ---------- Small shared pieces ---------- */
+
+.pd-field-stack {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  min-width: 0;
+}
+
+.pd-field-row {
+  display: grid;
+  grid-template-columns: 78px minmax(0, 1fr);
+  align-items: center;
+  gap: 8px;
+  min-width: 0;
+}
+
+.pd-select--boxed {
+  width: 100%;
+  color: var(--text);
+}
+
+.pd-grow {
+  flex: 1;
+}
+
+.pd-btn--small {
+  min-height: 30px;
+  padding: 4px 10px;
+  font-size: 12px;
+  gap: 6px;
+}
+
+.pd-btn--danger {
+  border-color: transparent;
+  background: light-dark(#b42318, #f97066);
+  color: light-dark(#ffffff, #1a0705);
+  font-weight: 600;
+}
+
+.pd-btn--danger:hover {
+  background: light-dark(#b42318, #f97066);
+  filter: brightness(1.08);
+}
+
+.pd-thumb {
+  display: block;
+  border-radius: 3px;
+}
+
+/* ---------- History strip under the canvas ---------- */
+
+.pd-history {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 10px 12px;
+  padding: 0 16px 12px;
+  min-width: 0;
+}
+
+.pd-history-title {
+  margin: 0;
+  flex: none;
+}
+
+.pd-strip-list {
+  display: flex;
+  gap: 8px;
+  margin: 0;
+  padding: 7px 7px 4px;
+  list-style: none;
+  overflow-x: auto;
+  min-width: 0;
+  scrollbar-width: thin;
+}
+
+.pd-strip-item {
+  position: relative;
+  flex: none;
+}
+
+.pd-strip-thumb {
+  display: grid;
+  place-items: center;
+  width: 48px;
+  height: 57px;
+  padding: 0;
+  border: 1px solid var(--border);
+  border-radius: 5px;
+  background: var(--panel);
+  cursor: pointer;
+  overflow: hidden;
+}
+
+.pd-strip-item.is-current .pd-strip-thumb {
+  border: 2px solid var(--accent);
+}
+
+.pd-strip-item.is-now .pd-strip-thumb {
+  cursor: default;
+  border-style: dashed;
+}
+
+.pd-strip-star {
+  position: absolute;
+  top: -6px;
+  right: -6px;
+  display: grid;
+  place-items: center;
+  width: 18px;
+  height: 18px;
+  padding: 0;
+  border: 1px solid var(--border-strong);
+  border-radius: 50%;
+  background: var(--panel);
+  color: var(--text-quiet);
+  cursor: pointer;
+  opacity: 0;
+}
+
+.pd-strip-item:hover .pd-strip-star,
+.pd-strip-item:focus-within .pd-strip-star,
+.pd-strip-star[aria-pressed='true'] {
+  opacity: 1;
+}
+
+.pd-strip-star[aria-pressed='true'] {
+  border-color: #a37a00;
+  background: #ffc93c;
+  color: #3a2500;
+}
+
+@media (pointer: coarse) {
+  .pd-strip-star {
+    opacity: 1;
+  }
+}
+
+.pd-strip-actions {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  flex: none;
+}
+
+/* ---------- Compare with starred (over the canvas) ---------- */
+
+.pd-compare {
+  position: absolute;
+  inset: 0;
+  z-index: 6;
+  cursor: ew-resize;
+  touch-action: none;
+}
+
+.pd-compare-before {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  clip-path: inset(0 calc(100% - var(--split)) 0 0);
+}
+
+.pd-compare-line {
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  left: var(--split);
+  width: 2px;
+  margin-left: -1px;
+  background: #ffffff;
+  box-shadow: 0 0 0 1px rgb(0 0 0 / 0.35);
+}
+
+.pd-compare:has(input:focus-visible) .pd-compare-line {
+  width: 4px;
+  margin-left: -2px;
+  outline: 2px solid var(--accent);
+}
+
+.pd-compare-tag {
+  position: absolute;
+  top: 10px;
+  padding: 3px 8px;
+  border-radius: 6px;
+  background: rgb(0 0 0 / 0.6);
+  color: #ffffff;
+  font-size: 12px;
+  font-weight: 600;
+  pointer-events: none;
+}
+
+.pd-compare-tag--before {
+  left: 10px;
+}
+
+.pd-compare-tag--after {
+  right: 10px;
+}
+
+.pd-compare-bar {
+  position: absolute;
+  left: 10px;
+  right: 10px;
+  bottom: 10px;
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 6px;
+  pointer-events: none;
+}
+
+.pd-compare-bar > * {
+  pointer-events: auto;
+  cursor: default;
+}
+
+.pd-compare-chips {
+  display: flex;
+  gap: 4px;
+}
+
+.pd-compare-chip,
+.pd-compare-done {
+  min-height: 30px;
+  padding: 4px 10px;
+  border: 0;
+  border-radius: 8px;
+  background: rgb(0 0 0 / 0.6);
+  color: #ffffff;
+  font-size: 12px;
+  cursor: pointer;
+}
+
+.pd-compare-chip[aria-pressed='true'] {
+  background: #ffc93c;
+  color: #3a2500;
+  font-weight: 600;
+}
+
+.pd-compare-done:hover,
+.pd-compare-chip:hover {
+  background: rgb(0 0 0 / 0.75);
+}
+
+/* ---------- Dialogs (9 variations) ---------- */
+
+.pd-dialog {
+  padding: 0;
+  border: 1px solid var(--border);
+  border-radius: 16px;
+  background: var(--panel);
+  color: var(--text);
+  font-size: 13px;
+  max-width: calc(100vw - 24px);
+  max-height: calc(100dvh - 24px);
+  box-shadow: 0 24px 64px rgb(0 0 0 / 0.4);
+}
+
+.pd-dialog::backdrop {
+  background: rgb(0 0 0 / 0.5);
+}
+
+.pd-dialog-head,
+.pd-dialog-foot {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 12px 16px;
+  padding: 16px 24px;
+}
+
+.pd-dialog-head {
+  border-bottom: 1px solid var(--border);
+}
+
+.pd-dialog-foot {
+  border-top: 1px solid var(--border);
+}
+
+.pd-dialog-titles {
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  min-width: 160px;
+}
+
+.pd-dialog-title {
+  margin: 0;
+  font-size: 17px;
+  font-weight: 600;
+}
+
+.pd-dialog-head .pd-strength {
+  width: auto;
+}
+
+.pd-dialog-head .pd-strength .pd-slider {
+  width: 110px;
+  flex: none;
+}
+
+.pd-dialog-close {
+  width: 32px;
+  height: 32px;
+}
+
+.pd-variations {
+  display: flex;
+  flex-direction: column;
+  width: min(1000px, calc(100vw - 24px));
+  max-height: calc(100dvh - 24px);
+}
+
+.pd-variations-body {
+  flex: 1;
+  min-height: 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 40px;
+  padding: 24px;
+  background: var(--stage);
+  overflow: auto;
+}
+
+.pd-variations-body[aria-busy='true'] .pd-variations-grid {
+  opacity: 0.6;
+}
+
+.pd-variations-big {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 10px;
+  margin: 0;
+}
+
+.pd-variations-big .pd-thumb {
+  border-radius: 4px;
+  box-shadow: 0 12px 36px rgb(0 0 0 / 0.35);
+}
+
+.pd-variations-wait {
+  width: 300px;
+  height: 533px;
+  border-radius: 4px;
+  background: var(--field);
+}
+
+.pd-variations-grid {
+  display: grid;
+  grid-template-columns: repeat(3, auto);
+  gap: 12px;
+  justify-content: center;
+  align-items: center;
+}
+
+.pd-variation {
+  position: relative;
+  display: grid;
+  place-items: center;
+  padding: 0;
+  border: 0;
+  border-radius: 6px;
+  background: transparent;
+  cursor: pointer;
+}
+
+.pd-variation .pd-thumb {
+  border-radius: 6px;
+  box-shadow: 0 2px 6px rgb(0 0 0 / 0.25);
+}
+
+.pd-variation[aria-pressed='true'] .pd-thumb {
+  box-shadow: 0 0 0 3px var(--accent);
+}
+
+.pd-variation:focus-visible {
+  outline: 2px solid var(--text);
+  outline-offset: 5px;
+}
+
+.pd-variation-n {
+  position: absolute;
+  left: 6px;
+  bottom: 6px;
+  min-width: 20px;
+  height: 20px;
+  border-radius: 10px;
+  background: rgb(0 0 0 / 0.55);
+  color: #ffffff;
+  font-size: 11px;
+  line-height: 20px;
+  text-align: center;
+}
+
+@media (max-width: 759px) {
+  .pd-dialog {
+    width: 100vw;
+    height: 100dvh;
+    max-width: 100vw;
+    max-height: 100dvh;
+    border-radius: 0;
+  }
+
+  .pd-variations {
+    width: 100%;
+    height: 100%;
+    max-height: none;
+  }
+
+  .pd-dialog-head,
+  .pd-dialog-foot {
+    padding: 12px 16px;
+  }
+
+  .pd-variations-body {
+    padding: 12px;
+  }
+
+  .pd-variations-grid {
+    gap: 8px;
+  }
+
+  .pd-dialog-foot .pd-btn {
+    flex: 1;
+    min-height: 44px;
+  }
+}
+
+/* ---------- Library tab ---------- */
+
+.pd-lib {
+  display: flex;
+  flex-direction: column;
+  gap: 18px;
+  min-height: 100%;
+}
+
+.pd-lib-search {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 0 10px;
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  background: var(--field);
+  color: var(--text-quiet);
+}
+
+.pd-lib-search:focus-within {
+  outline: 2px solid var(--accent);
+  outline-offset: 1px;
+}
+
+.pd-lib-search input {
+  flex: 1;
+  min-width: 0;
+  min-height: var(--hit);
+  padding: 7px 0;
+  border: 0;
+  background: transparent;
+  color: var(--text);
+  outline: none;
+}
+
+.pd-lib-share {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.pd-lib-wide {
+  width: 100%;
+}
+
+.pd-lib-section {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.pd-lib-section p {
+  margin: 0;
+}
+
+.pd-lib-head {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.pd-lib-title {
+  flex: 1;
+  margin: 0;
+  font-size: 12px;
+  font-weight: 600;
+  color: var(--text-quiet);
+}
+
+.pd-lib-action {
+  min-height: var(--mini);
+  padding: 0;
+  border: 0;
+  background: transparent;
+  color: var(--accent-text, var(--text));
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.pd-lib-action:hover {
+  text-decoration: underline;
+}
+
+.pd-lib-save {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.pd-lib-save .pd-input {
+  color: var(--text);
+}
+
+.pd-lib-list {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.pd-lib-row {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 6px;
+  border: 1px solid var(--border);
+  border-radius: 10px;
+}
+
+.pd-lib-thumb {
+  display: grid;
+  place-items: center;
+  flex: none;
+  width: 42px;
+  height: 66px;
+  padding: 0;
+  border: 0;
+  border-radius: 4px;
+  background: var(--field);
+  cursor: pointer;
+}
+
+.pd-lib-text {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+
+.pd-lib-name {
+  font-weight: 600;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.pd-lib-name-form {
+  display: flex;
+  flex: 1;
+  min-width: 0;
+}
+
+.pd-lib-name-input {
+  width: 100%;
+  min-height: 30px;
+  color: var(--text);
+}
+
+.pd-lib-row--palette {
+  padding: 4px 4px 4px 6px;
+}
+
+.pd-lib-palette {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  min-height: var(--hit);
+  padding: 2px;
+  border: 0;
+  border-radius: 6px;
+  background: transparent;
+  text-align: left;
+  cursor: pointer;
+}
+
+.pd-lib-palette:hover {
+  background: var(--field);
+}
+
+.pd-lib-strip {
+  flex: none;
+  display: flex;
+  border-radius: 6px;
+  overflow: hidden;
+  box-shadow: inset 0 0 0 1px rgb(0 0 0 / 0.12);
+}
+
+.pd-lib-strip > span {
+  width: 14px;
+  height: 24px;
+}
+
+.pd-lib-presets-toggle {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  min-height: var(--hit);
+  padding: 8px 12px;
+  border: 1px solid var(--border);
+  border-radius: 10px;
+  background: transparent;
+  cursor: pointer;
+}
+
+.pd-lib-presets-toggle:hover {
+  background: var(--field);
+}
+
+.pd-lib-presets-toggle .pd-quiet {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+}
+
+.pd-lib-unreadable ul {
+  margin: 4px 0 0;
+  padding-left: 18px;
+}
+
+.pd-lib-foot {
+  margin-top: auto;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  padding-top: 14px;
+  border-top: 1px solid var(--border);
+}
+
+.pd-lib-foot p {
+  margin: 0;
+}
+
+.pd-lib-backup {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 8px;
+}
+
+.pd-lib-backup label {
+  cursor: pointer;
+}
+
+.pd-lib-backup label:has(+ input:focus-visible) {
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
+}
+
+/* A short list of actions in a popover (the ⋯ menus). */
+.pd-menu {
+  min-width: 190px;
+  padding: 6px;
+}
+
+.pd-menu .pd-popover-body {
+  padding: 8px;
+}
+
+.pd-menu-list {
+  display: flex;
+  flex-direction: column;
+}
+
+.pd-menu-item {
+  min-height: var(--hit);
+  padding: 6px 10px;
+  border: 0;
+  border-radius: 6px;
+  background: transparent;
+  text-align: left;
+  cursor: pointer;
+}
+
+.pd-menu-item:hover,
+.pd-menu-item:focus-visible {
+  background: var(--field);
+}
+
+.pd-menu-item--danger {
+  color: light-dark(#b42318, #f97066);
+}
+
+/* Two columns of radio buttons (what to shuffle). */
+.pd-radio-list--two {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  column-gap: 8px;
+}
+
+.pd-field-row .pd-segmented {
+  flex-wrap: nowrap;
+}
+
+.pd-field-row .pd-seg {
+  flex: 1 1 0;
+  padding: 3px 4px;
+}

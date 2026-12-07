@@ -8,7 +8,7 @@ import { useStore } from 'zustand';
 import type { Oklch } from '../../core/color.ts';
 import type { Library } from '../../core/library.ts';
 import type { DesignState, DesignStore } from '../../core/store.ts';
-import { colourLock, pointLock, usesStops, type SunsetData, type SunsetDesign, type SunsetType, type SunsetValues } from './design.ts';
+import { colourLock, usesStops, type SunsetData, type SunsetDesign, type SunsetType, type SunsetValues } from './design.ts';
 import {
   addPoint,
   addStop,
@@ -16,6 +16,7 @@ import {
   colourAt,
   emptiestSpot,
   evenSpacing,
+  liveLocks,
   removeColour,
   removePoint,
   removeStop,
@@ -123,8 +124,7 @@ export function useSunsetActions() {
     /** Drops lock keys of items that are gone, so a new item with a reused id never starts locked. */
     const tidyLocks = () => {
       const { locks, design, setLocks } = store.getState();
-      const live = new Set([...design.data.palette.map((c) => colourLock(c.id)), ...design.data.points.map((p) => pointLock(p.id))]);
-      const kept = locks.filter((k) => !(k.startsWith('colour:') || k.startsWith('point:')) || live.has(k));
+      const kept = liveLocks(locks, design.data);
       if (kept.length !== locks.length) setLocks(kept);
     };
     const add = (label: string, where: (d: SunsetDesign) => { x: number; y: number }) => {
@@ -177,6 +177,11 @@ export function useSunsetActions() {
       reverseStops: () => change('Reverse', (data) => reverseStops(data)),
       /** Switches the gradient type; the palette, points and stops stay. */
       setType: (type: SunsetType) => store.getState().setSetting('type', type),
+      /** Opens a saved design (library) as one undo step, with its own ratio. */
+      openDesign(design: SunsetDesign, label: string) {
+        store.getState().open(design, label);
+        tidyLocks();
+      },
       /** Opens a preset as one undo step, keeping the current ratio. */
       applyPreset(design: SunsetDesign, name: string) {
         store.getState().open({ ...design, ratio: store.getState().design.ratio }, `Preset “${name}”`);

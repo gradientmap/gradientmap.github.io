@@ -1,6 +1,7 @@
 /**
  * The canvas on its neutral stage. The frame keeps the design's ratio and fits the space available;
  * the preview is drawn by the shared renderer at the screen's resolution, within the quality limits.
+ * "Compare with starred" lays the starred design over the frame (Compare.tsx).
  */
 import { useEffect, useRef, useState, type ReactNode } from 'react';
 import type { Ratio } from '../../core/design.ts';
@@ -9,6 +10,7 @@ import { createRenderer, type Renderer } from '../../core/render/renderer.ts';
 import { sizeForRatio } from '../../core/render/tiles.ts';
 import type { Scene } from '../../core/render/types.ts';
 import { notify } from '../toast.tsx';
+import { CompareLayer } from './Compare.tsx';
 
 function useSize<T extends HTMLElement>() {
   const ref = useRef<T>(null);
@@ -34,6 +36,7 @@ export function CanvasStage({ ratio, caption, children }: { ratio: Ratio; captio
       <div className="pd-stage-area" ref={areaRef}>
         <div className="pd-frame" style={{ width, height }}>
           {children}
+          <CompareLayer />
         </div>
       </div>
       {caption && <p className="pd-stage-caption">{caption}</p>}
