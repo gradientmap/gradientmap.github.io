@@ -4,7 +4,7 @@ Sunset makes gradients a designer can drop straight into Figma or Affinity: stil
 
 ## 1. Gradient types (phase 1)
 
-Five engines. Presets are saved settings that appear in the type picker's preset list and in shuffle; they are not separate engines.
+Four engines. Presets are saved settings that appear in the type picker's preset list and in shuffle; they are not separate engines.
 
 | Type | Kind | How it works | Presets to include |
 | --- | --- | --- | --- |
@@ -12,14 +12,13 @@ Five engines. Presets are saved settings that appear in the type picker's preset
 | **Classic** | Direct colour | Linear, radial, conic or diamond (a shape choice), up to 32 colour stops with opacity, draggable direction or centre handle | Plain linear, Soft radial, Conic sweep |
 | **Blobs** | Gradient map | 4 to 8 large soft blobs at seeded positions; softness and edge warp change their character | Soft glow (2 to 4 huge, very soft blobs), Organic (warped edges, tighter falloff) |
 | **Flow** | Gradient map | Domain-warped noise mapped through the gradient map, giving liquid streaks and swirls | Liquid, Aurora (directional stretch, light bands), Holographic (spectrum map plus iridescence), Flames (vertical stretch) |
-| **Soft shape** | Direct colour | A smooth closed curve the user drags into shape, filled with a gradient, edges blurred, on a background colour | S-curve, Pill, Wave |
 
 **Freeform blending is the biggest risk.** Simple distance blending makes dents and bullseyes around points. Prototype two or three methods (for example, Gaussian falloff with normalised weights, or smoothed inverse-distance with a softness setting) and let the owner choose by eye in step 1.1.
 
 ## 2. Colour
 
 - **One palette per design** of up to about 8 colours. Hex input, colour picker, "New palette" (generator), "From image" (local file, colours extracted with k-means in OKLab), eyedropper (desktop Chrome only; hide where unsupported), saved palettes.
-- **The colour rule:** direct-colour types colour their points or stops from the palette. Gradient-map types (Blobs, Flow) run a value through the **gradient map**, a bar of colour stops in the bottom dock. Stops are draggable; stops close together make sharp bands. Dock actions: even spacing, reverse, add from palette by dragging, remove stop. The dock shows only what the current type uses. Classic, Blobs, Flow and Soft shape's fill share this one bar; its stops use palette colours, each with its own opacity.
+- **The colour rule:** direct-colour types colour their points or stops from the palette. Gradient-map types (Blobs, Flow) run a value through the **gradient map**, a bar of colour stops in the bottom dock. Stops are draggable; stops close together make sharp bands. Dock actions: even spacing, reverse, add from palette by dragging, remove stop. The dock shows only what the current type uses. Classic, Blobs and Flow share this one bar; its stops use palette colours, each with its own opacity.
 - Transparent colours and stops are allowed; when present, the export panel offers "Keep transparency".
 - Blending happens in OKLCH. There is no user setting for the blend space.
 - **Palette generator** (used by "New palette" and by shuffle): reorder current colours, shift all hues together, or build a harmony around a locked colour (similar, opposite, triadic). Optional constraints: warm/cool, dark/light, muted/vivid.
@@ -27,7 +26,7 @@ Five engines. Presets are saved settings that appear in the type picker's preset
 ## 3. Shape controls (all types)
 
 - **Warp** is a modifier available on every type: amount, scale, direction, stretch. It is how a plain linear gradient becomes flames, or Flow becomes vertical waves.
-- Per-type settings: Freeform softness and point spread; Classic shape, angle, centre; Blobs count, softness, edge warp; Flow complexity, detail, sharpness; Soft shape edge blur and fill angle.
+- Per-type settings: Freeform softness and point spread; Classic shape, angle, centre; Blobs count, softness, edge warp; Flow complexity, detail, sharpness.
 - Global adjustments: hue, saturation, contrast, brightness.
 
 ## 4. Effects (phase 1)
@@ -82,11 +81,10 @@ The speed test decides the default; a badge in the top bar shows the level and o
 
 ## 9. Reference looks Sunset must reproduce
 
-The owner supplied seven reference pictures. Sunset recreates each look as its own original result, not a copy.
+The owner supplied seven reference pictures. Sunset recreates each look as its own original result, not a copy. The S-shape look was dropped with Soft shape (2026-12-07).
 
 | Look | How Sunset makes it |
 | --- | --- |
-| Pink-orange S-shape on purple | Soft shape, gradient fill, blurred edges, fine grain |
 | Teal-black with orange flames at the bottom | Flow + vertical stretch, map dark to teal to orange to red, grain |
 | Soft pink, yellow and purple clouds | Flow or Blobs with low warp, warm map, fine grain |
 | Dark swirls with thin orange-red bands | Flow with high warp, stops placed close together |
@@ -98,7 +96,6 @@ The owner supplied seven reference pictures. Sunset recreates each look as its o
 
 | Look | Result and recipe |
 | --- | --- |
-| S-shape on purple | Works: the **S-curve** preset (Soft shape, edge blur 0.45, fill angle 200°, fine grain). |
 | Flames | Works: the **Flames** preset (Flow, stretch 0.85, direction 180°, ramp 0.65). |
 | Clouds | Works with Flow: complexity about 0.15, sharpness 0, size 0.7, pastel purple, pink, yellow and cream stops, fine grain. With Blobs the colours must sit in the upper half of the bar, because blobs only use that half (the lower end is the background); many large blobs average into one flat colour. |
 | Dark swirls, thin bands | Works: Flow complexity 0.8, size 1.6, sharpness 0.15; dark stops with orange and red stops 3% apart around 0.5 and 0.78. |

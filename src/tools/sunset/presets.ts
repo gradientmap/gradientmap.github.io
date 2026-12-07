@@ -7,8 +7,7 @@
  */
 import { hexToOklch } from '../../core/color.ts';
 import type { Preset } from '../../core/library.ts';
-import { normalizeData, S_SPINE, SHAPE_LAYOUT_RATIO, sunsetFormat, type SunsetDesign, type SunsetType, type SunsetValues } from './design.ts';
-import { ribbon } from './types/softshape.ts';
+import { normalizeData, sunsetFormat, type SunsetDesign, type SunsetType, type SunsetValues } from './design.ts';
 
 interface PresetSpec {
   readonly id: string;
@@ -21,8 +20,6 @@ interface PresetSpec {
   readonly points?: readonly (readonly [x: number, y: number, colour: number, spread?: number])[];
   /** Gradient stops: position and the index of the palette colour. Defaults to one even stop per colour. */
   readonly stops?: readonly (readonly [position: number, colour: number, opacity?: number])[];
-  /** Soft shape: a ribbon along a middle line (laid out for 4:5) and the palette index of the background. */
-  readonly shape?: { readonly spine: readonly (readonly [x: number, y: number])[]; readonly width: number; readonly background: number };
   readonly settings?: Partial<SunsetValues>;
 }
 
@@ -54,16 +51,10 @@ function build(spec: PresetSpec): Preset<SunsetDesign> {
     colorId: palette[c].id,
     opacity: opacity ?? 1,
   }));
-  const shape = spec.shape
-    ? {
-        dots: ribbon(spec.shape.spine.map(([x, y]) => ({ x, y })), spec.shape.width, SHAPE_LAYOUT_RATIO).map((d, i) => ({ id: `o${i + 1}`, ...d })),
-        backgroundId: palette[spec.shape.background].id,
-      }
-    : undefined;
   const design: SunsetDesign = {
     ...base,
     settings: sunsetFormat.settings.normalize({ ...base.settings, type: spec.type, ...spec.settings }),
-    data: normalizeData({ palette, points, stops, shape }),
+    data: normalizeData({ palette, points, stops }),
   };
   return { id: `preset-${spec.type}-${spec.id}`, name: spec.name, design };
 }
@@ -243,68 +234,6 @@ const SPECS: readonly PresetSpec[] = [
       [1, 5],
     ],
     settings: { flowScale: 0.9, flowComplexity: 0.55, flowDetail: 4, flowSharpness: 0.5, flowStretch: 0.85, flowAngle: 180, flowRamp: 0.65, grain: true, grainAmount: 0.15 },
-  },
-  // ---- Soft shape ----
-  {
-    id: 's-curve',
-    name: 'S-curve',
-    type: 'softshape',
-    seed: 501,
-    colours: ['#3A1C78', '#FF4F8B', '#FF7A59', '#FFB26B'],
-    stops: [
-      [0, 1],
-      [0.5, 2],
-      [1, 3],
-    ],
-    shape: { spine: S_SPINE.map((p) => [p.x, p.y] as const), width: 0.11, background: 0 },
-    settings: { shapeBlur: 0.45, shapeFillAngle: 200, grain: true, grainAmount: 0.1, grainSize: 0.8 },
-  },
-  {
-    id: 'pill',
-    name: 'Pill',
-    type: 'softshape',
-    seed: 502,
-    colours: ['#F3E8DC', '#4F5BFF', '#A77BFF', '#FF8FB8'],
-    stops: [
-      [0, 1],
-      [0.55, 2],
-      [1, 3],
-    ],
-    shape: {
-      spine: [
-        [0.3, 0.64],
-        [0.5, 0.5],
-        [0.7, 0.36],
-      ],
-      width: 0.17,
-      background: 0,
-    },
-    settings: { shapeBlur: 0.3, shapeFillAngle: 120, grain: true, grainAmount: 0.08 },
-  },
-  {
-    id: 'wave',
-    name: 'Wave',
-    type: 'softshape',
-    seed: 503,
-    colours: ['#0A1A3A', '#00C2C7', '#4F7CFF', '#C77DFF'],
-    stops: [
-      [0, 1],
-      [0.5, 2],
-      [1, 3],
-    ],
-    // The ribbon runs off both sides of the canvas, so only its wavy edges show.
-    shape: {
-      spine: [
-        [-0.2, 0.6],
-        [0.15, 0.48],
-        [0.5, 0.62],
-        [0.85, 0.48],
-        [1.2, 0.6],
-      ],
-      width: 0.15,
-      background: 0,
-    },
-    settings: { shapeBlur: 0.5, shapeFillAngle: 90, grain: true, grainAmount: 0.1 },
   },
 ];
 

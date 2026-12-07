@@ -11,15 +11,11 @@ import { sampleGradient } from '../../core/render/gradient.ts';
 import {
   DEFAULT_LAYOUT,
   defaultData,
-  defaultDots,
   MAX_COLOURS,
   MAX_POINTS,
-  MAX_SHAPE_POINTS,
   MAX_STOPS,
   MIN_POINTS,
-  MIN_SHAPE_POINTS,
   MIN_STOPS,
-  OUTLINE_LOCK,
   resolvePoints,
   resolveStops,
   sortStops,
@@ -32,7 +28,6 @@ import {
   type SunsetStop,
 } from './design.ts';
 import { softCellsColorAt } from './freeform/points.ts';
-import { insertIndex, SHAPE_MAX, SHAPE_MIN } from './types/softshape.ts';
 
 const clamp = (v: number, min: number, max: number) => Math.min(max, Math.max(min, v));
 /** Stop positions are kept to 0.01 % so typed and dragged values stay tidy. */
@@ -123,7 +118,7 @@ export function addPoint(data: SunsetData, spot: { x: number; y: number }, color
 
 /** Removes the listed palette colours when no point or stop uses them any more (at least one colour stays). */
 function dropUnused(data: SunsetData, only: readonly string[]): SunsetData {
-  const used = new Set([...data.points.map((p) => p.colorId), ...data.stops.map((s) => s.colorId), data.shape.backgroundId]);
+  const used = new Set([...data.points.map((p) => p.colorId), ...data.stops.map((s) => s.colorId)]);
   const kept = data.palette.filter((c) => used.has(c.id) || !only.includes(c.id));
   const palette = kept.length > 0 ? kept : data.palette.slice(0, 1);
   return palette.length === data.palette.length ? data : { ...data, palette };
@@ -171,7 +166,6 @@ export function removeColour(data: SunsetData, colorId: string): SunsetData {
     palette,
     points: withoutColour(data.points, colorId, MIN_POINTS, replacement),
     stops: withoutColour(data.stops, colorId, MIN_STOPS, replacement),
-    shape: data.shape.backgroundId === colorId ? { ...data.shape, backgroundId: replacement } : data.shape,
   };
 }
 
@@ -260,8 +254,7 @@ export function applyColours(data: SunsetData, incoming: readonly Oklch[], locke
       stops = sortStops([...stops, { id: nextId('s', stops.map((s) => s.id)), position: widestGap(stops), colorId, opacity: 1 }]);
     }
   }
-  const shape = ids.has(data.shape.backgroundId) ? data.shape : { ...data.shape, backgroundId: palette[0].id };
-  return { palette, points, stops, shape };
+  return { palette, points, stops };
 }
 
 // ---------- Gradient stops ----------
@@ -326,69 +319,12 @@ export function reverseStops(data: SunsetData): SunsetData {
   return { ...data, stops };
 }
 
-// ---------- Soft shape ----------
-
-const clampShape = (v: number) => Math.round(clamp(v, SHAPE_MIN, SHAPE_MAX) * 1000) / 1000;
-
-export const canAddShapeDot = (data: SunsetData) => data.shape.dots.length < MAX_SHAPE_POINTS;
-export const canRemoveShapeDot = (data: SunsetData) => data.shape.dots.length > MIN_SHAPE_POINTS;
-
-/** Moves one outline dot. It may go a little past the canvas edge. */
-export function moveShapeDot(data: SunsetData, id: string, spot: { x: number; y: number }): SunsetData {
-  let changed = false;
-  const dots = data.shape.dots.map((d) => {
-    if (d.id !== id) return d;
-    const next = { ...d, x: clampShape(spot.x), y: clampShape(spot.y) };
-    if (next.x === d.x && next.y === d.y) return d;
-    changed = true;
-    return next;
-  });
-  return changed ? { ...data, shape: { ...data.shape, dots } } : data;
-}
-
-/** Moves the whole outline. The move is cut short where a dot would leave the allowed area, so the shape keeps its form. */
-export function moveShape(data: SunsetData, dx: number, dy: number): SunsetData {
-  const xs = data.shape.dots.map((d) => d.x);
-  const ys = data.shape.dots.map((d) => d.y);
-  const mx = clamp(dx, SHAPE_MIN - Math.min(...xs), SHAPE_MAX - Math.max(...xs));
-  const my = clamp(dy, SHAPE_MIN - Math.min(...ys), SHAPE_MAX - Math.max(...ys));
-  if (Math.abs(mx) < 1e-6 && Math.abs(my) < 1e-6) return data;
-  const dots = data.shape.dots.map((d) => ({ ...d, x: clampShape(d.x + mx), y: clampShape(d.y + my) }));
-  return { ...data, shape: { ...data.shape, dots } };
-}
-
-/** Adds an outline dot at a spot, on the part of the outline nearest to it. Null when there are already 16. */
-export function addShapeDot(data: SunsetData, spot: { x: number; y: number }, ratio: Ratio): { data: SunsetData; dotId: string } | null {
-  if (!canAddShapeDot(data)) return null;
-  const at = insertIndex(data.shape.dots, spot, ratio);
-  const dotId = nextId('o', data.shape.dots.map((d) => d.id));
-  const dots = [...data.shape.dots];
-  dots.splice(at, 0, { id: dotId, x: clampShape(spot.x), y: clampShape(spot.y) });
-  return { data: { ...data, shape: { ...data.shape, dots } }, dotId };
-}
-
-/** Removes an outline dot. Never goes below four. */
-export function removeShapeDot(data: SunsetData, id: string): SunsetData {
-  if (!canRemoveShapeDot(data) || !data.shape.dots.some((d) => d.id === id)) return data;
-  return { ...data, shape: { ...data.shape, dots: data.shape.dots.filter((d) => d.id !== id) } };
-}
-
-/** Puts a palette colour behind the shape. The colour it replaces goes when nothing else uses it. */
-export function setBackground(data: SunsetData, colorId: string): SunsetData {
-  if (data.shape.backgroundId === colorId || !data.palette.some((c) => c.id === colorId)) return data;
-  const previous = data.shape.backgroundId;
-  return dropUnused({ ...data, shape: { ...data.shape, backgroundId: colorId } }, [previous]);
-}
-
 // ---------- Sections ----------
 
-/**
- * Lock keys for a section's own items: palette colours for "colours"; points and Soft shape's outline for
- * "shape".
- */
+/** Lock keys for a section's own items: palette colours for "colours", points for "shape". */
 export function sectionLockKeys(sectionId: string, data: SunsetData, keys: { colour: (id: string) => string; point: (id: string) => string }): string[] {
   if (sectionId === 'colours') return data.palette.map((c) => keys.colour(c.id));
-  if (sectionId === 'shape') return [...data.points.map((p) => keys.point(p.id)), OUTLINE_LOCK];
+  if (sectionId === 'shape') return data.points.map((p) => keys.point(p.id));
   return [];
 }
 
@@ -409,7 +345,6 @@ export function resetSectionData(sectionId: string, data: SunsetData, ratio: Rat
         const place = DEFAULT_LAYOUT[i];
         return place ? { ...p, x: place.x, y: place.y, spread: 1 } : { ...p, spread: 1 };
       }),
-      shape: { ...data.shape, dots: defaultDots() },
     };
   }
   return data;

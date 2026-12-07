@@ -68,7 +68,7 @@ interface GeneratorBase<V extends SettingValues, Data> {
   readonly thumbnail?: (input: GeneratorInput<V, Data>) => GeneratorInput<V, Data>;
 }
 
-/** Direct colour: Classic, Freeform, Soft shape, later True mesh. */
+/** Direct colour: Classic, Freeform, later True mesh. */
 export interface DirectGenerator<V extends SettingValues = SettingValues, Data = unknown> extends GeneratorBase<V, Data> {
   readonly kind: 'direct';
 }

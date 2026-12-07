@@ -1,6 +1,6 @@
 /**
  * Sunset's own context: the typed store, the library (saved palettes and presets), the current selection,
- * and the actions that change the type, palette, points, gradient stops and Soft shape's outline. Every action goes through the
+ * and the actions that change the type, palette, points and gradient stops. Every action goes through the
  * store, so it is undoable.
  */
 import { createContext, useContext, useMemo, useState, type ReactNode } from 'react';
@@ -11,20 +11,15 @@ import type { DesignState, DesignStore } from '../../core/store.ts';
 import { colourLock, pointLock, usesStops, type SunsetData, type SunsetDesign, type SunsetType, type SunsetValues } from './design.ts';
 import {
   addPoint,
-  addShapeDot,
   addStop,
   applyColours,
   colourAt,
   emptiestSpot,
   evenSpacing,
-  moveShape,
-  moveShapeDot,
   removeColour,
   removePoint,
-  removeShapeDot,
   removeStop,
   reverseStops,
-  setBackground,
   setColour,
   setPaletteColours,
   updatePoint,
@@ -40,8 +35,6 @@ export interface Selection {
   readonly pointId: string | null;
   /** The selected gradient stop, if any. */
   readonly stopId: string | null;
-  /** The selected outline dot of Soft shape, if any. */
-  readonly dotId: string | null;
   /** The colour shown in the dock: the selected point's or stop's colour, or the last one picked there. */
   readonly colourId: string | null;
 }
@@ -52,14 +45,13 @@ interface SunsetContextValue {
   readonly selection: Selection;
   selectPoint(id: string | null): void;
   selectStop(id: string | null): void;
-  selectDot(id: string | null): void;
   selectColour(id: string): void;
 }
 
 const SunsetContext = createContext<SunsetContextValue | null>(null);
 
 export function SunsetProvider({ store, library, children }: { store: SunsetStore; library: Library<SunsetDesign>; children: ReactNode }) {
-  const [selection, setSelection] = useState<Selection>({ pointId: null, stopId: null, dotId: null, colourId: null });
+  const [selection, setSelection] = useState<Selection>({ pointId: null, stopId: null, colourId: null });
   const value = useMemo<SunsetContextValue>(
     () => ({
       store,
@@ -73,14 +65,11 @@ export function SunsetProvider({ store, library, children }: { store: SunsetStor
         const stop = id ? store.getState().design.data.stops.find((p) => p.id === id) : undefined;
         setSelection((s) => ({ ...s, stopId: stop?.id ?? null, colourId: stop?.colorId ?? s.colourId }));
       },
-      selectDot(id) {
-        setSelection((s) => ({ ...s, dotId: id }));
-      },
       selectColour(id) {
         const { points, stops } = store.getState().design.data;
         const point = points.find((p) => p.colorId === id);
         const stop = stops.find((p) => p.colorId === id);
-        setSelection((s) => ({ ...s, pointId: point?.id ?? null, stopId: stop?.id ?? null, colourId: id }));
+        setSelection({ pointId: point?.id ?? null, stopId: stop?.id ?? null, colourId: id });
       },
     }),
     [store, library, selection],
@@ -124,7 +113,7 @@ export function useSelected() {
 
 /** Changes to the type, palette, points and stops, each one undo step (or part of the open gesture). */
 export function useSunsetActions() {
-  const { store, selectPoint, selectStop, selectDot, selectColour } = useSunset();
+  const { store, selectPoint, selectStop, selectColour } = useSunset();
   return useMemo(() => {
     const change = (label: string, recipe: (data: SunsetData, design: SunsetDesign) => SunsetData) =>
       store.getState().change(label, (d) => {
@@ -185,30 +174,6 @@ export function useSunsetActions() {
         tidyLocks();
       },
       evenSpacing: () => change('Even spacing', (data) => evenSpacing(data)),
-      /** Soft shape: moves one outline dot. */
-      moveDot: (id: string, spot: { x: number; y: number }) => change('Move dot', (data) => moveShapeDot(data, id, spot)),
-      /** Soft shape: moves the whole outline by an offset (0–1 of the canvas). */
-      moveShape: (dx: number, dy: number) => change('Move shape', (data) => moveShape(data, dx, dy)),
-      /** Soft shape: adds an outline dot at a spot, on the nearest part of the outline. */
-      addDotAt(spot: { x: number; y: number }) {
-        const added = { id: null as string | null };
-        change('Add dot', (data, d) => {
-          const result = addShapeDot(data, spot, d.ratio);
-          added.id = result?.dotId ?? null;
-          return result?.data ?? data;
-        });
-        if (added.id) selectDot(added.id);
-        return added.id;
-      },
-      removeDot(id: string) {
-        change('Remove dot', (data) => removeShapeDot(data, id));
-        selectDot(null);
-      },
-      /** Soft shape: puts a palette colour behind the shape. */
-      setBackground(colorId: string) {
-        change('Background', (data) => setBackground(data, colorId));
-        tidyLocks();
-      },
       reverseStops: () => change('Reverse', (data) => reverseStops(data)),
       /** Switches the gradient type; the palette, points and stops stay. */
       setType: (type: SunsetType) => store.getState().setSetting('type', type),
@@ -242,5 +207,5 @@ export function useSunsetActions() {
       toggleLock: (key: string) => store.getState().toggleLock(key),
       selectColour,
     };
-  }, [store, selectPoint, selectStop, selectDot, selectColour]);
+  }, [store, selectPoint, selectStop, selectColour]);
 }

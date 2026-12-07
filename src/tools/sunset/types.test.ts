@@ -2,40 +2,11 @@ import { describe, expect, it } from 'vitest';
 import { hexToOklch } from '../../core/color.ts';
 import { generatorShader } from '../../core/render/shader.ts';
 import { warpUniforms } from '../../core/render/warp.ts';
-import { mulberry32 } from '../../core/render/random.ts';
-import {
-  generatorFor,
-  MAX_SHAPE_POINTS,
-  MIN_SHAPE_POINTS,
-  normalizeData,
-  OUTLINE_LOCK,
-  pointLock,
-  sunsetFormat,
-  sunsetSettings,
-  SUNSET_TYPES,
-  usesMap,
-  usesStops,
-  type SunsetData,
-} from './design.ts';
-import {
-  addShapeDot,
-  addStop,
-  evenSpacing,
-  moveShape,
-  moveShapeDot,
-  removeColour,
-  removeShapeDot,
-  removeStop,
-  reverseStops,
-  setBackground,
-  updateStop,
-  widestGap,
-} from './edit.ts';
+import { generatorFor, normalizeData, sunsetFormat, sunsetSettings, SUNSET_TYPES, type SunsetData } from './design.ts';
+import { addStop, evenSpacing, removeStop, reverseStops, updateStop, widestGap } from './edit.ts';
 import { presetsFor, SUNSET_PRESETS } from './presets.ts';
 import { blobLayout, blobValue } from './types/blobs.ts';
-import { shuffleSunsetData } from './shuffle.ts';
 import { classicFromKnob, classicKnob, classicT, type ClassicValues } from './types/classic.ts';
-import { blurWidth, fillSpan, insertIndex, MAX_CURVE_SAMPLES, piecesPerSpan, ribbon, SHAPE_MAX, SHAPE_MIN, shapeCurve, shapeDistance } from './types/softshape.ts';
 
 const hex = (h: string) => hexToOklch(h)!;
 
@@ -210,131 +181,6 @@ describe('presets', () => {
       const stored = JSON.parse(JSON.stringify(preset.design));
       expect(sunsetFormat.parse(stored)).toEqual(preset.design);
       expect(preset.design.data.stops.length).toBeGreaterThanOrEqual(2);
-    }
-  });
-});
-
-describe('Soft shape', () => {
-  const square = [
-    { x: 0.3, y: 0.3 },
-    { x: 0.7, y: 0.3 },
-    { x: 0.7, y: 0.7 },
-    { x: 0.3, y: 0.7 },
-  ];
-  const ratio = { w: 1, h: 1 };
-  const withSquare = () => normalizeData({ ...threeColours(), shape: { dots: square.map((d, i) => ({ id: `o${i + 1}`, ...d })), backgroundId: 'c1' } });
-
-  it('the smooth outline runs through every dot and stays closed', () => {
-    const pieces = piecesPerSpan(square.length);
-    const curve = shapeCurve(square, ratio);
-    expect(curve).toHaveLength(square.length * pieces);
-    square.forEach((d, i) => {
-      expect(curve[i * pieces].x).toBeCloseTo(d.x, 9);
-      expect(curve[i * pieces].y).toBeCloseTo(d.y, 9);
-    });
-    // The most dots still fit the polygon the shader reads.
-    expect(16 * piecesPerSpan(16)).toBeLessThanOrEqual(MAX_CURVE_SAMPLES);
-  });
-
-  it('measures the distance to the edge: negative inside, positive outside', () => {
-    expect(shapeDistance(square, { x: 0.5, y: 0.5 }, ratio)).toBeLessThan(-0.15);
-    expect(shapeDistance(square, { x: 0.05, y: 0.5 }, ratio)).toBeGreaterThan(0.15);
-    expect(Math.abs(shapeDistance(square, { x: 0.3, y: 0.3 }, ratio))).toBeLessThan(1e-6);
-  });
-
-  it('a new dot goes into the part of the outline nearest to it', () => {
-    // Just right of the right-hand side: between dot 2 and dot 3.
-    expect(insertIndex(square, { x: 0.78, y: 0.5 }, ratio)).toBe(2);
-    expect(insertIndex(square, { x: 0.5, y: 0.22 }, ratio)).toBe(1);
-  });
-
-  it('the fill spans the shape along the fill angle', () => {
-    const curve = shapeCurve(square, ratio);
-    const across = fillSpan(curve, 90, ratio);
-    expect(across.min).toBeLessThanOrEqual(0.3 + 1e-9);
-    expect(across.min + across.range).toBeGreaterThanOrEqual(0.7 - 1e-9);
-    expect(blurWidth(0)).toBeLessThan(blurWidth(0.5));
-    expect(blurWidth(0.5)).toBeLessThan(blurWidth(1));
-  });
-
-  it('a ribbon gives one dot each side of every middle-line dot plus the two round ends', () => {
-    const dots = ribbon(
-      [
-        { x: 0.2, y: 0.5 },
-        { x: 0.8, y: 0.5 },
-      ],
-      0.1,
-      ratio,
-    );
-    expect(dots).toEqual([
-      { x: 0.2, y: 0.6 },
-      { x: 0.8, y: 0.6 },
-      { x: 0.9, y: 0.5 },
-      { x: 0.8, y: 0.4 },
-      { x: 0.2, y: 0.4 },
-      { x: 0.1, y: 0.5 },
-    ]);
-  });
-
-  it('adds, moves and removes outline dots within their limits', () => {
-    const added = addShapeDot(withSquare(), { x: 0.8, y: 0.5 }, ratio)!;
-    expect(added.dotId).toBe('o5');
-    expect(added.data.shape.dots.map((d) => d.id)).toEqual(['o1', 'o2', 'o5', 'o3', 'o4']);
-    let data = moveShapeDot(added.data, 'o5', { x: 9, y: -9 });
-    expect(data.shape.dots[2]).toEqual({ id: 'o5', x: SHAPE_MAX, y: SHAPE_MIN });
-    data = removeShapeDot(data, 'o5');
-    expect(data.shape.dots).toHaveLength(MIN_SHAPE_POINTS);
-    expect(removeShapeDot(data, 'o1')).toBe(data);
-    let full = data;
-    for (let i = 0; i < 20; i++) full = addShapeDot(full, { x: 0.5, y: 0.1 + i * 0.01 }, ratio)?.data ?? full;
-    expect(full.shape.dots).toHaveLength(MAX_SHAPE_POINTS);
-    expect(addShapeDot(full, { x: 0.5, y: 0.5 }, ratio)).toBeNull();
-  });
-
-  it('moving the whole shape keeps its form, stopping at the edge of the allowed area', () => {
-    const data = withSquare();
-    const moved = moveShape(data, 0.1, -0.05);
-    expect(moved.shape.dots[0]).toMatchObject({ x: 0.4, y: 0.25 });
-    const far = moveShape(data, 5, 0);
-    expect(far.shape.dots.map((d) => d.x)).toEqual([1.1, SHAPE_MAX, SHAPE_MAX, 1.1]);
-    expect(moveShape(far, 1, 0)).toBe(far);
-  });
-
-  it('the background is a palette colour: kept while used, switched when its colour is removed', () => {
-    const data = withSquare();
-    // c2 is used by one stop only; moving that stop to c3 would drop c2, but the background holds it.
-    const recoloured = updateStop(setBackground(data, 'c2'), 's2', { colorId: 'c3' });
-    expect(recoloured.shape.backgroundId).toBe('c2');
-    expect(recoloured.palette.map((c) => c.id)).toContain('c2');
-    // Moving the background off c2 drops it, as nothing else uses it.
-    expect(setBackground(recoloured, 'c1').palette.map((c) => c.id)).toEqual(['c1', 'c3']);
-    expect(setBackground(data, 'missing')).toBe(data);
-    expect(removeColour(data, 'c1').shape.backgroundId).not.toBe('c1');
-  });
-
-  it('shuffle bends the outline unless it is locked', () => {
-    const data = threeColours();
-    const options = (locks: string[]) => ({ scope: 'shape', locks, random: mulberry32(9), amount: 1, ratio: { w: 4, h: 5 } });
-    expect(shuffleSunsetData(data, options([])).shape.dots).not.toEqual(data.shape.dots);
-    const locked = shuffleSunsetData(data, options([OUTLINE_LOCK, ...data.points.map((p) => pointLock(p.id))]));
-    expect(locked.shape).toBe(data.shape);
-  });
-
-  it('its settings show only for Soft shape', () => {
-    const values = sunsetSettings.defaults();
-    expect(sunsetSettings.isVisible('shapeBlur', { ...values, type: 'softshape' })).toBe(true);
-    expect(sunsetSettings.isVisible('shapeFillAngle', { ...values, type: 'classic' })).toBe(false);
-    expect(usesStops('softshape')).toBe(true);
-    expect(usesMap('softshape')).toBe(false);
-  });
-
-  it('its presets each carry their own outline and background', () => {
-    const presets = presetsFor('softshape');
-    expect(presets.map((p) => p.name)).toEqual(['S-curve', 'Pill', 'Wave']);
-    for (const p of presets) {
-      expect(p.design.data.shape.dots.length).toBeGreaterThanOrEqual(MIN_SHAPE_POINTS);
-      expect(p.design.data.shape.dots.length).toBeLessThanOrEqual(MAX_SHAPE_POINTS);
-      expect(p.design.data.stops.map((s) => s.colorId)).not.toContain(p.design.data.shape.backgroundId);
     }
   });
 });

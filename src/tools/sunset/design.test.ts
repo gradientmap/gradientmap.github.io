@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { hexToOklch, oklchToHex } from '../../core/color.ts';
 import { mulberry32 } from '../../core/render/random.ts';
-import { colourLock, defaultData, defaultDots, MAX_COLOURS, normalizeData, OUTLINE_LOCK, pointLock, resolvePoints, sunsetFormat, sunsetScene, type SunsetData } from './design.ts';
+import { colourLock, defaultData, MAX_COLOURS, normalizeData, pointLock, resolvePoints, sunsetFormat, sunsetScene, type SunsetData } from './design.ts';
 import {
   addPoint,
   applyColours,
@@ -38,26 +38,6 @@ const SUNSET_V1_JSON = `{
   }
 }`;
 
-/** A version 2 design exactly as step 1.3 (part A) stores it. Keep this text unchanged. */
-const SUNSET_V2_JSON = `{
-  "tool": "sunset", "version": 2, "seed": 77, "ratio": { "w": 1, "h": 1 },
-  "settings": { "type": "flow", "flowScale": 1.5, "warp": true, "warpAmount": 0.4 },
-  "data": {
-    "palette": [
-      { "id": "c2", "color": { "l": 0.85, "c": 0.1, "h": 80, "alpha": 1 } },
-      { "id": "c1", "color": { "l": 0.2, "c": 0.08, "h": 280, "alpha": 1 } }
-    ],
-    "points": [
-      { "id": "p1", "x": 0.3, "y": 0.3, "spread": 1, "colorId": "c1" },
-      { "id": "p2", "x": 0.7, "y": 0.7, "spread": 1, "colorId": "c2" }
-    ],
-    "stops": [
-      { "id": "s1", "position": 0, "colorId": "c2", "opacity": 1 },
-      { "id": "s2", "position": 0.6, "colorId": "c1", "opacity": 0.5 }
-    ]
-  }
-}`;
-
 describe('Sunset design format', () => {
   it('opens a stored version 1 design', () => {
     const design = sunsetFormat.parse(JSON.parse(SUNSET_V1_JSON));
@@ -74,23 +54,6 @@ describe('Sunset design format', () => {
     ]);
     expect(design.settings.type).toBe('freeform');
     expect(design.settings.warp).toBe(false);
-    // Version 3 added Soft shape: the starting S outline on the darker colour.
-    expect(design.data.shape.dots).toEqual(defaultDots());
-    expect(design.data.shape.backgroundId).toBe('c1');
-  });
-
-  it('opens a stored version 2 design', () => {
-    const design = sunsetFormat.parse(JSON.parse(SUNSET_V2_JSON));
-    expect(design.version).toBe(sunsetFormat.version);
-    expect(design.settings).toMatchObject({ type: 'flow', flowScale: 1.5, warp: true, warpAmount: 0.4 });
-    expect(design.data.stops.map((s) => [s.id, s.position, s.colorId, s.opacity])).toEqual([
-      ['s1', 0, 'c2', 1],
-      ['s2', 0.6, 'c1', 0.5],
-    ]);
-    // Version 3 added Soft shape: the starting S outline, on the darkest palette colour (c1, not the first).
-    expect(design.data.shape.dots).toEqual(defaultDots());
-    expect(design.data.shape.backgroundId).toBe('c1');
-    expect(design.settings.shapeBlur).toBe(0.45);
   });
 
   it('a new design has one point per Sunset colour', () => {
@@ -160,7 +123,7 @@ describe('Sunset palette and point edits', () => {
 
   it('reuses the closest colour when the palette is full', () => {
     const palette = Array.from({ length: MAX_COLOURS }, (_, i) => ({ id: `c${i + 1}`, color: hex(i === 3 ? '#ff0000' : '#000000') }));
-    const full: SunsetData = { palette, points: data.points.slice(0, 2), stops: data.stops.slice(0, 2), shape: data.shape };
+    const full: SunsetData = { palette, points: data.points.slice(0, 2), stops: data.stops.slice(0, 2) };
     const added = addPoint(full, { x: 0.5, y: 0.5 }, hex('#ee1111'))!;
     expect(added.data.palette).toHaveLength(MAX_COLOURS);
     expect(added.data.points.at(-1)!.colorId).toBe('c4');
@@ -188,7 +151,7 @@ describe('Sunset palette and point edits', () => {
     expect(without.points.map((p) => p.id)).toEqual(['p1', 'p2', 'p4', 'p5']);
     expect(without.stops.map((s) => s.id)).toEqual(['s1', 's2', 's4', 's5']);
     // Two points and two stops always stay: the last ones switch to the closest other colour.
-    const two: SunsetData = { palette: data.palette.slice(0, 2), points: data.points.slice(0, 2), stops: data.stops.slice(0, 2), shape: data.shape };
+    const two: SunsetData = { palette: data.palette.slice(0, 2), points: data.points.slice(0, 2), stops: data.stops.slice(0, 2) };
     expect(canRemoveColour(two, 'c1')).toBe(true);
     const one = removeColour(two, 'c1');
     expect(one.palette.map((c) => c.id)).toEqual(['c2']);
@@ -282,7 +245,7 @@ describe('Sunset shuffle', () => {
   });
 
   it('gives back the same data when everything is locked', () => {
-    const all = [...data.palette.map((c) => colourLock(c.id)), ...data.points.map((p) => pointLock(p.id)), OUTLINE_LOCK];
+    const all = [...data.palette.map((c) => colourLock(c.id)), ...data.points.map((p) => pointLock(p.id))];
     expect(shuffleSunsetData(data, options('all', all))).toBe(data);
   });
 

@@ -60,14 +60,3 @@ export function createDoubleTap(ms = 400, px = 24) {
     },
   };
 }
-
-/** True when a spot lies inside a closed polygon (even-odd rule, so a shape that crosses itself has holes). */
-export function insidePolygon(polygon: readonly Spot[], spot: Spot): boolean {
-  let inside = false;
-  for (let i = 0, j = polygon.length - 1; i < polygon.length; j = i++) {
-    const a = polygon[i];
-    const b = polygon[j];
-    if (a.y > spot.y !== b.y > spot.y && spot.x < ((b.x - a.x) * (spot.y - a.y)) / (b.y - a.y) + a.x) inside = !inside;
-  }
-  return inside;
-}

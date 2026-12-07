@@ -28,7 +28,7 @@ The project plan. Read it at the start of every session. Detail lives in `docs/`
 | Pages | `/` = Procedural Designs homepage, `/sunset/` = Sunset |
 | Licence | Code under PolyForm Shield 1.0.0. Everything users export is theirs |
 | Privacy | Nothing leaves the device, no outside connections, enforced by a CSP (see rules) |
-| Sunset types | 5 engines with presets: Classic, Freeform (default), Blobs, Flow, Soft shape. Later: Foil (1.5), True mesh (2.5) |
+| Sunset types | 4 engines with presets: Classic, Freeform (default), Blobs, Flow. Later: Foil (1.5), True mesh (2.5) |
 | Core mechanisms | Draggable colour points, gradient map editor, warp on every type, grain with size control |
 | Saving | Three ideas only: Undo, History strip (star to keep), Library (named designs; presets are library items). Autosave runs silently |
 | Exploring | Shuffle (all or per section, locks, nudge to wild, colour modes, no near-repeats, spacebar), 9-variation grid with "more like this" |
@@ -82,7 +82,7 @@ Each numbered item is roughly one session. Show a working result after each.
 **Phase 1: Sunset stills**
 - 1.1 Prototype Freeform point blending and judge it by eye with the owner before building the interface around it.
 - 1.2 On-canvas editor for points; colour tools (palette, hex, eyedropper, from image, palette generator).
-- 1.3 Classic, Blobs, Flow, Soft shape with presets; gradient map dock; warp.
+- 1.3 Classic, Blobs, Flow with presets; gradient map dock; warp; reference-look check.
 - 1.4 Effects: grain, halftone and iridescence (ported from the story maker, print look included), blur, vignette, adjustments, automatic dither.
 - 1.5 Shuffle engine, variations grid, history strip with compare, library, shareable links.
 - 1.6 Ratio picker and export panel.
@@ -98,7 +98,7 @@ Each numbered item is roughly one session. Show a working result after each.
 ## Phase 1 is done when
 
 - [ ] A good-looking gradient can be made and exported in under a minute
-- [ ] All seven reference looks in `docs/sunset-spec.md` can be recreated (foil only after 1.5)
+- [ ] All six reference looks in `docs/sunset-spec.md` can be recreated (foil only after 1.5)
 - [ ] An exported PNG matches the preview at every size up to 4096 px
 - [ ] Same seed and settings give the same image on PC and phone
 - [ ] Every setting can be undone, reset and locked; shuffle never touches locked settings
@@ -118,4 +118,4 @@ Each numbered item is roughly one session. Show a working result after each.
 - 2026-12-06 Freeform blending (owner, step 1.1): **Soft cells** is the Freeform method (each colour holds its own area, soft edges of even width, OKLCH blend). Smooth surface and smooth inverse distance were also liked; they stay in `src/tools/sunset/freeform/blend.ts` until the editor is built, as possible extra looks.
 - 2026-12-06 Point editor (owner, step 1.2): a design holds a palette (up to 8 colours) and 2 to 8 points that each use a palette colour. Double-click (double-tap on the phone) adds a point, which takes the colour already at that spot. Saved palettes were built in 1.2 rather than waiting for the library step.
 - 2026-12-06 Types and gradient map (owner, step 1.3): the step is split in two (part A: type switching, gradient dock, warp, Classic, Blobs, Flow and presets; part B: Soft shape and the reference-look check). Classic, Blobs, Flow and Soft shape's fill share one gradient bar, whose stops use palette colours like points do, each with its own opacity. "Shuffle everything" keeps the type. A colour can always be removed: its points and stops switch to the nearest other colour.
-- 2026-12-06 Soft shape (owner, step 1.3 part B): the shape is drawn as 4 to 16 dots on its outline with a smooth closed curve through them (drag a dot to bend, drag inside to move, double-click to add); the background is a palette colour picked in the gradient dock. Format v3 stores the outline and background.
+- 2026-12-07 Soft shape dropped (owner, after trying it in step 1.3 part B): Sunset has 4 types (Freeform, Classic, Blobs, Flow); the S-shape reference look goes with it. The design format stays at version 2. The renderer fix found while building it (texture units) was kept.

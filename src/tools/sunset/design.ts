@@ -10,7 +10,6 @@
  * Version history:
  * - 1 (step 1.2): Freeform with Soft cells; settings softness and the starter effects; data palette and points.
  * - 2 (step 1.3): gradient type (Freeform, Classic, Blobs, Flow) with their settings, warp; data gains `stops`.
- * - 3 (step 1.3, part B): Soft shape; data gains `shape` (outline dots and the background colour).
  */
 import { hexToOklch, isOklch, normalizeOklch, type Oklch } from '../../core/color.ts';
 import { defineDesignFormat, type Design, type RawDesign } from '../../core/design.ts';
@@ -24,7 +23,6 @@ import { MAX_POINTS, SPREAD_MAX, SPREAD_MIN, type FreeformPoint } from './freefo
 import { blobsGenerator } from './types/blobs.ts';
 import { CLASSIC_SHAPES, classicGenerator } from './types/classic.ts';
 import { flowGenerator } from './types/flow.ts';
-import { MAX_SHAPE_POINTS, MIN_SHAPE_POINTS, ribbon, SHAPE_MAX, SHAPE_MIN, softShapeGenerator, type Spot } from './types/softshape.ts';
 
 export const SUNSET_SPECTRUM = ['#5B2A86', '#C2187A', '#F25C54', '#F7931E', '#FFC93C'] as const;
 
@@ -34,7 +32,7 @@ export const MIN_POINTS = 2;
 /** A gradient needs two stops; more than 32 would be impossible to handle on the bar. */
 export const MIN_STOPS = 2;
 export const MAX_STOPS = 32;
-export { MAX_POINTS, SPREAD_MAX, SPREAD_MIN, MAX_SHAPE_POINTS, MIN_SHAPE_POINTS };
+export { MAX_POINTS, SPREAD_MAX, SPREAD_MIN };
 
 export interface PaletteColour {
   readonly id: string;
@@ -63,36 +61,17 @@ export interface SunsetStop {
   readonly opacity: number;
 }
 
-export interface ShapeDot {
-  readonly id: string;
-  /** 0–1 across the canvas; may lie a little outside it (-0.5 to 1.5). */
-  readonly x: number;
-  /** 0–1 down the canvas; may lie a little outside it. */
-  readonly y: number;
-}
-
-/** Soft shape's own data: the outline and the background colour. */
-export interface SunsetShape {
-  /** 4 to 16 dots in order around the outline; a smooth closed curve runs through them. */
-  readonly dots: readonly ShapeDot[];
-  /** Id of the palette colour behind the shape. */
-  readonly backgroundId: string;
-}
-
 export interface SunsetData {
   readonly palette: readonly PaletteColour[];
   readonly points: readonly SunsetPoint[];
   /** Sorted by position. */
   readonly stops: readonly SunsetStop[];
-  readonly shape: SunsetShape;
 }
 
 /** Lock key for a palette colour: shuffle and "New palette" leave it alone. */
 export const colourLock = (id: string) => `colour:${id}`;
 /** Lock key for a point: shuffle leaves its position and spread alone. */
 export const pointLock = (id: string) => `point:${id}`;
-/** Lock key for Soft shape's outline: shuffle leaves the shape alone. */
-export const OUTLINE_LOCK = 'outline';
 
 // ---------- Types ----------
 
@@ -101,13 +80,12 @@ export const SUNSET_TYPES = [
   { value: 'classic', label: 'Classic' },
   { value: 'blobs', label: 'Blobs' },
   { value: 'flow', label: 'Flow' },
-  { value: 'softshape', label: 'Soft shape' },
 ] as const;
 
 export type SunsetType = (typeof SUNSET_TYPES)[number]['value'];
 
-/** Types that colour themselves with the gradient stops (Classic and Soft shape directly, Blobs and Flow as a map). */
-export const usesStops = (type: string) => type === 'classic' || type === 'blobs' || type === 'flow' || type === 'softshape';
+/** Types that colour themselves with the gradient stops (Classic directly, Blobs and Flow as a map). */
+export const usesStops = (type: string) => type === 'classic' || type === 'blobs' || type === 'flow';
 /** Types that run a value through the gradient map. */
 export const usesMap = (type: string) => type === 'blobs' || type === 'flow';
 
@@ -235,31 +213,6 @@ const shapeSettings = [
     help: 'Pushes one side towards the start of the gradient and the other towards the end (flames at the bottom).',
     when: only('flow'),
   }),
-  // Soft shape
-  number({
-    id: 'shapeBlur',
-    label: 'Edge blur',
-    section: 'shape',
-    default: 0.45,
-    min: 0,
-    max: 1,
-    step: 0.01,
-    shuffle: { min: 0.15, max: 0.85 },
-    help: 'How far the edge of the shape melts into the background.',
-    when: only('softshape'),
-  }),
-  number({
-    id: 'shapeFillAngle',
-    label: 'Fill angle',
-    section: 'shape',
-    default: 180,
-    min: 0,
-    max: 360,
-    step: 1,
-    unit: '°',
-    help: 'The direction the gradient runs across the shape: 180° from its top to its bottom, 90° from left to right.',
-    when: only('softshape'),
-  }),
   // Blobs and Flow
   number({
     id: 'pattern',
@@ -309,29 +262,6 @@ export const DEFAULT_LAYOUT: readonly { readonly x: number; readonly y: number }
   { x: 0.76, y: 0.86 },
 ];
 
-/** The ratio Soft shape's starting outline and presets are laid out for (the default ratio). */
-export const SHAPE_LAYOUT_RATIO = { w: 4, h: 5 } as const;
-
-/** The middle line of the starting shape: a soft S of two arcs, from the top right to the bottom left. */
-export const S_SPINE: readonly Spot[] = [
-  { x: 0.66, y: 0.27 },
-  { x: 0.44, y: 0.2 },
-  { x: 0.32, y: 0.37 },
-  { x: 0.68, y: 0.6 },
-  { x: 0.56, y: 0.77 },
-  { x: 0.34, y: 0.7 },
-];
-
-/** The starting outline: a soft S-shaped ribbon. */
-export function defaultDots(): ShapeDot[] {
-  return ribbon(S_SPINE, 0.11, SHAPE_LAYOUT_RATIO).map((d, i) => ({ id: `o${i + 1}`, x: d.x, y: d.y }));
-}
-
-/** The darkest palette colour: the background a shape starts on. */
-export function darkestColour(palette: readonly PaletteColour[]): PaletteColour {
-  return palette.reduce((best, c) => (c.color.l < best.color.l ? c : best));
-}
-
 /** One stop per palette colour, evenly spaced, in palette order. */
 export function stopsFromPalette(palette: readonly Pick<PaletteColour, 'id'>[]): SunsetStop[] {
   const n = palette.length;
@@ -345,7 +275,6 @@ export function defaultData(): SunsetData {
     palette,
     points: DEFAULT_LAYOUT.map((p, i) => ({ id: `p${i + 1}`, x: p.x, y: p.y, spread: 1, colorId: palette[i].id })),
     stops: stops.length >= MIN_STOPS ? stops : [...stops, { ...stops[0], id: 's2', position: 1 }],
-    shape: { dots: defaultDots(), backgroundId: darkestColour(palette).id },
   };
 }
 
@@ -398,20 +327,7 @@ export function normalizeData(raw: unknown): SunsetData {
     stops = stopsFromPalette(palette);
     if (stops.length < MIN_STOPS) stops.push({ id: 's2', position: 1, colorId: palette[0].id, opacity: 1 });
   }
-
-  const rawShape = typeof source.shape === 'object' && source.shape !== null ? (source.shape as Record<string, unknown>) : {};
-  let dots: ShapeDot[] = [];
-  for (const item of Array.isArray(rawShape.dots) ? rawShape.dots : []) {
-    if (dots.length >= MAX_SHAPE_POINTS || typeof item !== 'object' || item === null) continue;
-    const { id, x, y } = item as Record<string, unknown>;
-    if (typeof id !== 'string' || !ID.test(id) || !finite(x) || !finite(y) || dots.some((d) => d.id === id)) continue;
-    dots.push({ id, x: clamp(x, SHAPE_MIN, SHAPE_MAX), y: clamp(y, SHAPE_MIN, SHAPE_MAX) });
-  }
-  // Too few dots for a closed curve: start again from the starting shape.
-  if (dots.length < MIN_SHAPE_POINTS) dots = defaultDots();
-  const background = palette.find((c) => c.id === rawShape.backgroundId) ?? darkestColour(palette);
-
-  return { palette, points, stops: sortStops(stops), shape: { dots, backgroundId: background.id } };
+  return { palette, points, stops: sortStops(stops) };
 }
 
 /** Version 1 → 2: the new gradient stops start as one stop per palette colour, evenly spaced. */
@@ -421,21 +337,12 @@ function addStops(doc: RawDesign): RawDesign {
   return { ...doc, data: { ...data, stops: stopsFromPalette(palette.slice(0, MAX_COLOURS)) } };
 }
 
-/**
- * Version 2 → 3: Soft shape's data starts as the starting S shape. Its background is left out here and
- * becomes the darkest palette colour when the data is checked (colours are only read there).
- */
-function addShape(doc: RawDesign): RawDesign {
-  const data = typeof doc.data === 'object' && doc.data !== null ? (doc.data as Record<string, unknown>) : {};
-  return { ...doc, data: { ...data, shape: { dots: defaultDots() } } };
-}
-
 export const sunsetFormat = defineDesignFormat<SunsetValues, SunsetData>({
   tool: 'sunset',
   name: 'Sunset',
-  version: 3,
+  version: 2,
   settings: sunsetSettings,
-  upgrades: { 1: addStops, 2: addShape },
+  upgrades: { 1: addStops },
   defaultData,
   normalizeData,
   defaultRatio: { w: 4, h: 5 },
@@ -462,17 +369,10 @@ export function resolveStops(data: Pick<SunsetData, 'palette' | 'stops'>): Gradi
   });
 }
 
-/** What every Sunset generator draws from: points for Freeform, stops for the others, plus Soft shape's outline. */
+/** What every Sunset generator draws from: points for Freeform, stops for the others. */
 export interface SunsetRenderData {
   readonly points: readonly FreeformPoint[];
   readonly stops: readonly GradientStop[];
-  readonly outline: readonly Spot[];
-  readonly background: Oklch;
-}
-
-/** Soft shape's background colour. */
-export function shapeBackground(data: SunsetData): Oklch {
-  return (data.palette.find((c) => c.id === data.shape.backgroundId) ?? data.palette[0]).color;
 }
 
 /** One generator per type, each drawn through the warp. */
@@ -481,7 +381,6 @@ const GENERATORS: Record<SunsetType, Generator> = {
   classic: withWarp(classicGenerator as Generator),
   blobs: withWarp(blobsGenerator as Generator),
   flow: withWarp(flowGenerator as Generator),
-  softshape: withWarp(softShapeGenerator as Generator),
 };
 
 export const generatorFor = (type: string): Generator => GENERATORS[type as SunsetType] ?? GENERATORS.freeform;
@@ -489,12 +388,7 @@ export const generatorFor = (type: string): Generator => GENERATORS[type as Suns
 /** The scene the canvas draws (and exports), with the quality limits applied. */
 export function sunsetScene(design: SunsetDesign, quality: QualityLevel): Scene {
   const settings = sunsetSettings.applyQuality(design.settings, quality);
-  const data: SunsetRenderData = {
-    points: resolvePoints(design.data),
-    stops: resolveStops(design.data),
-    outline: design.data.shape.dots,
-    background: shapeBackground(design.data),
-  };
+  const data: SunsetRenderData = { points: resolvePoints(design.data), stops: resolveStops(design.data) };
   return {
     generator: generatorFor(settings.type),
     input: { settings, data, seed: design.seed },

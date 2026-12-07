@@ -1,5 +1,5 @@
 /**
- * The gradient dock for Classic, Blobs, Flow and Soft shape (docs/ui-draft/FlowDock.dc.html): the gradient bar with
+ * The gradient dock for Classic, Blobs and Flow (docs/ui-draft/FlowDock.dc.html): the gradient bar with
  * draggable stops, even spacing and reverse, the selected stop's colour, place and opacity, and the
  * palette, whose colours can be dragged onto the bar to add a stop. Blobs and Flow run their pattern
  * through this bar (the gradient map); Classic draws it along its shape.
@@ -157,9 +157,7 @@ export function GradientDock({ compact = false }: { compact?: boolean }) {
             <span className="pd-small pd-quiet">
               {isMap
                 ? `${typeLabel(type)} runs its pattern through this bar. Stops close together make sharp bands.`
-                : type === 'softshape'
-                  ? 'Soft shape fills its shape with this bar, at the fill angle. The background is a palette colour of its own.'
-                  : 'Classic draws this bar along its shape. Stops close together make sharp edges.'}
+                : 'Classic draws this bar along its shape. Stops close together make sharp edges.'}
             </span>
           )}
         </div>
@@ -234,32 +232,6 @@ export function GradientDock({ compact = false }: { compact?: boolean }) {
             })}
           </div>
         </div>
-        {type === 'softshape' && (
-          <div className="sunset-gdock-palette sunset-gdock-bg" role="radiogroup" aria-label="Background colour">
-            <span className="pd-small pd-quiet">Background</span>
-            <div className="sunset-gdock-chips">
-              {data.palette.map((c, i) => {
-                const hex = oklchToHex(c.color).toUpperCase();
-                const on = c.id === data.shape.backgroundId;
-                return (
-                  <button
-                    key={c.id}
-                    type="button"
-                    role="radio"
-                    aria-checked={on}
-                    className="sunset-chip-colour"
-                    aria-label={`Background: palette colour ${i + 1}, ${hex}`}
-                    title={`${hex}: put this colour behind the shape`}
-                    style={{ background: hex, color: readableInk(hex) } as CSSProperties}
-                    onClick={() => actions.setBackground(c.id)}
-                  >
-                    {on ? '✓' : i + 1}
-                  </button>
-                );
-              })}
-            </div>
-          </div>
-        )}
       </div>
       {ghost && <span className="sunset-ghost" aria-hidden="true" style={{ left: ghost.x, top: ghost.y, background: ghost.hex }} />}
     </section>
