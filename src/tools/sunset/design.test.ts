@@ -38,7 +38,65 @@ const SUNSET_V1_JSON = `{
   }
 }`;
 
+/** A version 2 design exactly as step 1.3 stores it (Flow with grain and blur). Keep this text unchanged. */
+const SUNSET_V2_JSON = `{
+  "tool": "sunset", "version": 2, "seed": 77, "ratio": { "w": 4, "h": 5 },
+  "settings": { "type": "flow", "flowScale": 1.4, "grain": true, "grainAmount": 0.2, "grainSize": 2, "grainColor": true,
+    "blur": true, "blurAmount": 0.1, "vignette": false, "vignetteStrength": 0.35, "vignetteSize": 0.5, "softness": 0.5 },
+  "data": {
+    "palette": [
+      { "id": "c1", "color": { "l": 0.2, "c": 0.1, "h": 280, "alpha": 1 } },
+      { "id": "c2", "color": { "l": 0.85, "c": 0.12, "h": 80, "alpha": 1 } }
+    ],
+    "points": [
+      { "id": "p1", "x": 0.2, "y": 0.2, "spread": 1, "colorId": "c1" },
+      { "id": "p2", "x": 0.8, "y": 0.8, "spread": 1, "colorId": "c2" }
+    ],
+    "stops": [
+      { "id": "s1", "position": 0, "colorId": "c1", "opacity": 1 },
+      { "id": "s2", "position": 1, "colorId": "c2", "opacity": 0.8 }
+    ]
+  }
+}`;
+
 describe('Sunset design format', () => {
+  it('opens a stored version 2 design with the new effects off, so it looks as before', () => {
+    const design = sunsetFormat.parse(JSON.parse(SUNSET_V2_JSON));
+    expect(design.version).toBe(3);
+    const s = design.settings;
+    expect([s.type, s.flowScale, s.grain, s.grainAmount, s.grainSize, s.grainColor, s.blur, s.blurAmount]).toEqual(['flow', 1.4, true, 0.2, 2, true, true, 0.1]);
+    // Version 3 added halftone, iridescence, the grain cover, dither and adjustments.
+    expect([s.halftone, s.iridescence, s.grainScope, s.dither]).toEqual([false, false, 'image', true]);
+    expect([s.adjustHue, s.adjustSaturation, s.adjustContrast, s.adjustBrightness]).toEqual([0, 0, 0, 0]);
+    expect(design.data.stops[1].opacity).toBe(0.8);
+    // The same effects draw as in version 2: blur, then grain over everything.
+    const scene = sunsetScene(design, 'full');
+    expect(scene.effects?.filter((e) => e.enabled(scene.input.settings)).map((e) => e.id)).toEqual(['blur', 'grain']);
+    expect(scene.dither).toBe(true);
+  });
+
+  it('keeps every new effect setting through a save and reopen', () => {
+    const base = sunsetFormat.create({ seed: 5 });
+    const settings = {
+      ...base.settings,
+      halftone: true,
+      halftoneMode: 'print',
+      halftoneShape: 'line',
+      halftoneSize: 3.2,
+      iridescence: true,
+      iridescenceHue: 90,
+      grainScope: 'background',
+      dither: false,
+      adjustHue: -40,
+      adjustContrast: 0.3,
+    };
+    const reopened = sunsetFormat.parse(JSON.parse(JSON.stringify({ ...base, settings })));
+    expect(reopened.settings).toEqual(settings);
+    const scene = sunsetScene(reopened, 'full');
+    expect(scene.dither).toBe(false);
+    expect(scene.effects?.filter((e) => e.enabled(scene.input.settings)).map((e) => e.id)).toEqual(['adjust', 'iridescence', 'grain-background', 'halftone']);
+  });
+
   it('opens a stored version 1 design', () => {
     const design = sunsetFormat.parse(JSON.parse(SUNSET_V1_JSON));
     expect(design.version).toBe(sunsetFormat.version);

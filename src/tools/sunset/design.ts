@@ -10,10 +10,12 @@
  * Version history:
  * - 1 (step 1.2): Freeform with Soft cells; settings softness and the starter effects; data palette and points.
  * - 2 (step 1.3): gradient type (Freeform, Classic, Blobs, Flow) with their settings, warp; data gains `stops`.
+ * - 3 (step 1.4): the effects (halftone, iridescence, grain cover), adjustments and the dither switch.
+ *   Older designs get them switched off or neutral, so they look exactly as before.
  */
 import { hexToOklch, isOklch, normalizeOklch, type Oklch } from '../../core/color.ts';
 import { defineDesignFormat, type Design, type RawDesign } from '../../core/design.ts';
-import { STARTER_EFFECTS } from '../../core/render/effects.ts';
+import { adjustEffect, ditherSetting, EFFECT_CARDS, EFFECTS } from '../../core/render/effects.ts';
 import type { GradientStop } from '../../core/render/gradient.ts';
 import type { Generator, Scene } from '../../core/render/types.ts';
 import { warpSettings, withWarp } from '../../core/render/warp.ts';
@@ -228,13 +230,10 @@ const shapeSettings = [
   ...warpSettings('shape'),
 ] as const;
 
-// The starter effects declare their own settings. Grain shows first, as in the mockup; the render order
-// stays the engine's stack order. A few finer settings wait behind "More settings".
-const ADVANCED = new Set(['grainColor', 'vignetteSize']);
-const effectSettings: AnySetting[] = [...STARTER_EFFECTS]
-  .reverse()
-  .flatMap((e) => e.settings('effects'))
-  .map((s) => (ADVANCED.has(s.id) ? { ...s, advanced: true } : s));
+// The effects declare their own settings. The cards show in the mockup's order (Grain first); the drawing
+// order is the engine's stack order. Dither waits behind "More settings".
+const effectSettings: AnySetting[] = [...EFFECT_CARDS.flatMap((e) => e.settings('effects')), ditherSetting('effects')];
+const adjustSettings: AnySetting[] = [...adjustEffect.settings('adjust')];
 
 export const sunsetSettings = defineSettings({
   sections: [
@@ -245,8 +244,9 @@ export const sunsetSettings = defineSettings({
     { id: 'colours', label: 'Colours' },
     { id: 'shape', label: 'Shape' },
     { id: 'effects', label: 'Effects' },
+    { id: 'adjust', label: 'Adjust' },
   ],
-  settings: [...typeSettings, ...shapeSettings, ...effectSettings],
+  settings: [...typeSettings, ...shapeSettings, ...effectSettings, ...adjustSettings],
 });
 
 export type SunsetValues = typeof sunsetSettings extends SettingsDefinition<infer V> ? V : never;
@@ -337,12 +337,34 @@ function addStops(doc: RawDesign): RawDesign {
   return { ...doc, data: { ...data, stops: stopsFromPalette(palette.slice(0, MAX_COLOURS)) } };
 }
 
+/**
+ * Version 2 → 3: new effect settings. They are written out switched off or neutral, and grain keeps
+ * covering everything, so an older design looks exactly as it did.
+ */
+function addEffects(doc: RawDesign): RawDesign {
+  const settings = typeof doc.settings === 'object' && doc.settings !== null ? (doc.settings as Record<string, unknown>) : {};
+  return {
+    ...doc,
+    settings: {
+      ...settings,
+      halftone: false,
+      iridescence: false,
+      grainScope: 'image',
+      dither: true,
+      adjustHue: 0,
+      adjustSaturation: 0,
+      adjustContrast: 0,
+      adjustBrightness: 0,
+    },
+  };
+}
+
 export const sunsetFormat = defineDesignFormat<SunsetValues, SunsetData>({
   tool: 'sunset',
   name: 'Sunset',
-  version: 2,
+  version: 3,
   settings: sunsetSettings,
-  upgrades: { 1: addStops },
+  upgrades: { 1: addStops, 2: addEffects },
   defaultData,
   normalizeData,
   defaultRatio: { w: 4, h: 5 },
@@ -392,6 +414,7 @@ export function sunsetScene(design: SunsetDesign, quality: QualityLevel): Scene 
   return {
     generator: generatorFor(settings.type),
     input: { settings, data, seed: design.seed },
-    effects: STARTER_EFFECTS,
+    effects: EFFECTS,
+    dither: settings.dither !== false,
   };
 }

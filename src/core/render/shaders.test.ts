@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
-import { TEST_GENERATORS, testFlow, testScene, testSettings } from '../testing/scenes.ts';
-import { STARTER_EFFECTS } from './effects.ts';
+import { TEST_GENERATORS, testFlow, testScene, testSettings, type TestValues } from '../testing/scenes.ts';
+import { EFFECTS } from './effects.ts';
 import { checkWebGL2, WEBGL2_MISSING_MESSAGE } from './gl.ts';
 import { frameInfo, stackMargin } from './renderer.ts';
 import { effectShader, generatorShader, outputShader, VERTEX_SHADER } from './shader.ts';
@@ -8,7 +8,7 @@ import { effectShader, generatorShader, outputShader, VERTEX_SHADER } from './sh
 // Compiling and running shaders needs a GPU: that is checked by the browser self-test (dev/engine.html).
 const allShaders = (linear: boolean) => [
   ...TEST_GENERATORS.map((g) => generatorShader(g, linear)),
-  ...STARTER_EFFECTS.flatMap((e) => e.passes.map((p) => effectShader(p, linear))),
+  ...EFFECTS.flatMap((e) => e.passes.map((p) => effectShader(p, linear))),
   outputShader(linear),
 ];
 
@@ -58,6 +58,43 @@ describe('effects stack', () => {
     const big = stackMargin(blurred, frameInfo(blurred, 4000, 4800));
     expect(small).toBeGreaterThan(0);
     expect(Math.abs(big - small * 8)).toBeLessThanOrEqual(16);
+  });
+});
+
+describe('effects', () => {
+  const enabled = (settings: Partial<TestValues>) => {
+    const scene = testScene(testFlow, 1, settings);
+    return (scene.effects ?? []).filter((e) => e.enabled(scene.input.settings)).map((e) => e.id);
+  };
+
+  it('draw in stack order: colour, blur, background grain, halftone, vignette, grain', () => {
+    expect(EFFECTS.map((e) => e.id)).toEqual(['adjust', 'iridescence', 'blur', 'grain-background', 'halftone', 'vignette', 'grain']);
+  });
+
+  it('are off by default except grain, and adjustments only run when moved', () => {
+    expect(enabled({})).toEqual(['grain']);
+    expect(enabled({ adjustHue: 20 })).toEqual(['adjust', 'grain']);
+    expect(enabled({ iridescence: true, iridescenceStrength: 0 })).toEqual(['grain']);
+  });
+
+  it('grain covering the background is drawn under the halftone, and only once', () => {
+    expect(enabled({ halftone: true, grainScope: 'background' })).toEqual(['grain-background', 'halftone']);
+    expect(enabled({ halftone: true, grainScope: 'image' })).toEqual(['halftone', 'grain']);
+  });
+
+  it('halftone and iridescence read neighbours, with margins that grow with the picture', () => {
+    for (const settings of [{ halftone: true, grain: false }, { iridescence: true, grain: false }] as Partial<TestValues>[]) {
+      const scene = testScene(testFlow, 1, settings);
+      const small = stackMargin(scene, frameInfo(scene, 500, 600));
+      const big = stackMargin(scene, frameInfo(scene, 4000, 4800));
+      expect(small).toBeGreaterThan(0);
+      expect(big).toBeGreaterThan(small * 6);
+    }
+  });
+
+  it('never use GPU derivatives, which differ between GPUs and across tile joins (engine rule 6)', () => {
+    const derivative = new RegExp(String.raw`\b(fwidth|dFdx|dFdy)\s*\(`);
+    for (const e of EFFECTS) for (const p of e.passes) expect(p.glsl).not.toMatch(derivative);
   });
 });
 

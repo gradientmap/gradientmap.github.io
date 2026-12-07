@@ -1,10 +1,10 @@
 /**
- * Two small test generators, one of each kind, with the starter effects. Used by the engine's browser
+ * Two small test generators, one of each kind, with the full effects stack. Used by the engine's browser
  * self-test (dev/engine.html) and by the temporary demo on the Sunset page until step 1.1 replaces it.
  * They are not Sunset's real gradient types.
  */
 import { hexToOklch, type Oklch } from '../color.ts';
-import { STARTER_EFFECTS } from '../render/effects.ts';
+import { EFFECTS } from '../render/effects.ts';
 import type { GradientStop } from '../render/gradient.ts';
 import { defineGenerator, type Generator, type Scene } from '../render/types.ts';
 import { defineSettings, number, type ValuesOf } from '../settings.ts';
@@ -20,7 +20,7 @@ export const testSettings = defineSettings({
     { id: 'shape', label: 'Shape' },
     { id: 'effects', label: 'Effects' },
   ],
-  settings: [...shapeSettings, ...STARTER_EFFECTS.flatMap((e) => e.settings('effects'))],
+  settings: [...shapeSettings, ...EFFECTS.flatMap((e) => e.settings('effects'))],
 });
 
 export type TestValues = ValuesOf<typeof shapeSettings> & Record<string, number | boolean | string | Oklch>;
@@ -97,6 +97,6 @@ export function testScene(generator: Generator<TestValues, TestData>, seed: numb
   return {
     generator: generator as Generator,
     input: { settings: { ...testSettings.defaults(), ...settings } as TestValues, data: testData, seed },
-    effects: STARTER_EFFECTS,
+    effects: EFFECTS,
   };
 }

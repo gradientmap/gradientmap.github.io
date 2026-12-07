@@ -112,7 +112,16 @@ function SunsetEditor() {
           phoneTabs={[
             { id: 'type', label: 'Type', content: <div className="sunset-sheet-pad"><TypePicker headingLevel={3} /></div> },
             { id: 'colours', label: 'Colours', content: <SunsetDock compact /> },
-            { id: 'effects', label: 'Effects', content: <SectionPanel sectionId="effects" hideTitle /> },
+            {
+              id: 'effects',
+              label: 'Effects',
+              content: (
+                <>
+                  <SectionPanel sectionId="effects" hideTitle />
+                  <SectionPanel sectionId="adjust" />
+                </>
+              ),
+            },
             {
               id: 'shape',
               label: 'Shape',

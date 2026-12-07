@@ -217,7 +217,17 @@ const SPECS: readonly PresetSpec[] = [
     type: 'flow',
     seed: 403,
     colours: ['#FF4D6D', '#FF9F43', '#FFE66D', '#4DFFB4', '#4DC9FF', '#9B5DFF', '#FF4DD8'],
-    settings: { flowScale: 1.6, flowComplexity: 0.85, flowDetail: 3, flowSharpness: 0.2, grain: true, grainAmount: 0.06 },
+    settings: {
+      flowScale: 1.6,
+      flowComplexity: 0.85,
+      flowDetail: 3,
+      flowSharpness: 0.2,
+      grain: true,
+      grainAmount: 0.06,
+      iridescence: true,
+      iridescenceStrength: 0.45,
+      iridescenceFrequency: 2.5,
+    },
   },
   {
     id: 'flames',

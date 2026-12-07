@@ -21,6 +21,18 @@ export interface SelfTestResult {
 type Check = (r: Renderer) => Promise<{ passed: boolean; detail: string }>;
 
 const EVERYTHING_ON: Partial<TestValues> = { grain: true, grainAmount: 0.3, vignette: true, blur: true, blurAmount: 0.3 };
+/** Every effect at once, halftone in print look (the heaviest), plus adjustments. */
+const ALL_EFFECTS: Partial<TestValues> = {
+  ...EVERYTHING_ON,
+  blurAmount: 0.1,
+  halftone: true,
+  halftoneMode: 'print',
+  halftoneSize: 2,
+  iridescence: true,
+  adjustHue: 25,
+  adjustContrast: 0.2,
+  grainScope: 'background',
+};
 
 const same = (a: PixelImage, b: PixelImage) => compareImages(a, b).max === 0;
 const fmt = (d: { max: number; mean: number }) => `largest difference ${d.max}/255, average ${d.mean.toFixed(3)}/255`;
@@ -86,8 +98,16 @@ const checks: [string, Check][] = [
   [
     'Every test generator and effect compiles and draws',
     async (r) => {
-      for (const g of TEST_GENERATORS) await r.renderPixels(testScene(g, 1, EVERYTHING_ON), 64, 48);
-      return { passed: true, detail: `${TEST_GENERATORS.length} generators with blur, vignette and grain` };
+      let n = 0;
+      for (const g of TEST_GENERATORS) {
+        await r.renderPixels(testScene(g, 1, EVERYTHING_ON), 64, 48);
+        for (const halftoneMode of ['dark', 'light', 'print'])
+          for (const halftoneShape of ['round', 'square', 'line']) {
+            await r.renderPixels(testScene(g, 1, { ...ALL_EFFECTS, halftoneMode, halftoneShape, grainScope: n % 2 ? 'image' : 'background' }), 64, 48);
+            n++;
+          }
+      }
+      return { passed: true, detail: `${TEST_GENERATORS.length} generators with every effect, ${n} halftone combinations` };
     },
   ],
   [
@@ -120,6 +140,37 @@ const checks: [string, Check][] = [
       const tiled = await r.renderPixels(scene, 600, 750, { maxTilePixels: 60000, onProgress: (_, total) => (tiles = total) });
       const d = compareImages(whole, tiled);
       return { passed: d.max === 0 && tiles > 3, detail: `${tiles} tiles; ${fmt(d)}` };
+    },
+  ],
+  [
+    'A tiled export matches drawing in one piece with every effect on (halftone, iridescence)',
+    async (r) => {
+      const scene = testScene(testFlow, 8, ALL_EFFECTS);
+      const whole = await r.renderPixels(scene, 600, 750, { maxTilePixels: 1 << 22 });
+      let tiles = 0;
+      const tiled = await r.renderPixels(scene, 600, 750, { maxTilePixels: 60000, onProgress: (_, total) => (tiles = total) });
+      const d = compareImages(whole, tiled);
+      return { passed: d.max === 0 && tiles > 3, detail: `${tiles} tiles; ${fmt(d)}` };
+    },
+  ],
+  [
+    'Halftone and iridescence: preview matches a scaled-down export (1024×1280 shrunk 4× vs 256×320)',
+    async (r) => {
+      const results: string[] = [];
+      let passed = true;
+      for (const settings of [
+        { iridescence: true, iridescenceStrength: 0.8 },
+        { halftone: true, halftoneSize: 4, halftoneMode: 'light' },
+      ] as Partial<TestValues>[]) {
+        const scene = testScene(testLinear, 99, { ...settings, grain: false });
+        const preview = await r.renderPixels(scene, 256, 320);
+        const big = downscale(await r.renderPixels(scene, 1024, 1280), 4);
+        const d = compareImages(preview, big);
+        // Dots have soft edges one pixel wide at every size, so small previews differ a little at edges.
+        if (d.mean > 3 || d.max > 60) passed = false;
+        results.push(`${settings.halftone ? 'halftone' : 'iridescence'}: ${fmt(d)}`);
+      }
+      return { passed, detail: results.join('; ') };
     },
   ],
   [
@@ -198,10 +249,10 @@ export async function measure(onLine: (line: string) => void): Promise<void> {
   const speed = await runSpeedTest();
   onLine(`Speed test: score ${speed.score}${speed.software ? ' (software renderer)' : ''} → ${speed.level === 'full' ? 'Full' : 'Simple'}`);
   const renderer = freshRenderer();
-  const scene: Scene = testScene(testFlow, 3, EVERYTHING_ON);
+  const scene: Scene = testScene(testFlow, 3, ALL_EFFECTS);
   const start = performance.now();
   let tiles = 0;
   await renderer.renderPixels(scene, 4096, 4096, { onProgress: (_, total) => (tiles = total) });
-  onLine(`4096×4096 export with all starter effects: ${Math.round(performance.now() - start)} ms in ${tiles} tiles (half floats: ${renderer.linearStorage})`);
+  onLine(`4096×4096 export with every effect: ${Math.round(performance.now() - start)} ms in ${tiles} tiles (half floats: ${renderer.linearStorage})`);
   renderer.dispose();
 }

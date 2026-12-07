@@ -18,7 +18,6 @@ import { LockIcon, ResetIcon, UnlockIcon } from '../../ui/icons.tsx';
 import { CanvasStage, PreviewCanvas } from '../../ui/shell/CanvasStage.tsx';
 import { ratioLabel } from '../../ui/shell/RatioPicker.tsx';
 import { Tabs } from '../../ui/Tabs.tsx';
-import { comingLater } from '../../ui/toast.tsx';
 import { ColoursDock } from './colours.tsx';
 import { useSelected, useSunset, useSunsetActions, useSunsetState } from './context.tsx';
 import { MAX_POINTS, pointLock, SPREAD_MAX, SPREAD_MIN, SUNSET_TYPES, sunsetScene, usesStops, type SunsetType, type SunsetValues } from './design.ts';
@@ -313,12 +312,7 @@ export function Inspector() {
       {type === 'freeform' && <PointPanel />}
       <SectionPanel sectionId="shape" headingLevel={2} />
       <SectionPanel sectionId="effects" headingLevel={2} />
-      <div className="pd-section sunset-adjust">
-        <h2 className="pd-section-title">Adjust</h2>
-        <button type="button" className="pd-link" onClick={() => comingLater('Adjustments', '1.4')}>
-          Hue, saturation, contrast ›
-        </button>
-      </div>
+      <SectionPanel sectionId="adjust" headingLevel={2} />
     </>
   );
 }

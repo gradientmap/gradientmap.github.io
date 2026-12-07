@@ -41,6 +41,9 @@ Effects are stacked cards, each with an on/off switch and its own settings. Any 
 | Blur | Amount |
 | Vignette | Strength, size |
 | Dither | Automatic at export, subtle; switch in advanced settings |
+| Adjust | Hue, saturation, contrast, brightness: its own section under the effect cards, sliders in the panel |
+
+Built in step 1.4. Drawing order: adjust, iridescence, blur, grain (when it covers the background only), halftone, vignette, grain (when it covers everything). **Grain covers "Background"** puts the grain under the halftone dots: it shows on the ground between the dots and the dots stay clean. Halftone dot sizes match the tone (a dot's area is the ink share), and large dots may reach into neighbouring cells. Shuffle never switches halftone or iridescence on or off; it only changes their settings. None of these effects is heavy enough to need a Simple-quality limit: a 4096 × 4096 export with every effect on takes about 3.5 s in 49 strips on the owner's PC.
 
 Grain tooltip: fine grain can turn blotchy after Instagram's compression; a coarser size survives better.
 

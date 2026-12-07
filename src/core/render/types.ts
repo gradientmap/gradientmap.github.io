@@ -121,6 +121,8 @@ export interface Scene<V extends SettingValues = SettingValues, Data = unknown> 
   readonly time?: number;
   /** Loop length in seconds; default 8. */
   readonly loop?: number;
+  /** Subtle dither against banding in the last pass (engine rule 9); default on. Draw options can override it. */
+  readonly dither?: boolean;
 }
 
 export function defineGenerator<V extends SettingValues, Data>(generator: Generator<V, Data>): Generator<V, Data> {

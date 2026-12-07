@@ -152,20 +152,6 @@
   flex: 1;
 }
 
-.sunset-adjust {
-  flex-direction: row;
-  align-items: center;
-  justify-content: space-between;
-}
-
-.sunset-adjust .pd-section-title {
-  flex: none;
-}
-
-.sunset-adjust .pd-link {
-  align-self: center;
-}
-
 /* Selected colour in the dock: name, hex and picker, lock and remove. */
 .sunset-selected {
   display: flex;

@@ -238,7 +238,7 @@ export function createRenderer(canvas: HTMLCanvasElement | OffscreenCanvas): Ren
     const o = program('output', () => outputShader(storage.linear));
     o.set(base);
     bindTexture(0, src.texture);
-    o.set({ u_input: 0, u_crop: [crop.x, crop.y], u_dither: options.dither ?? true, u_premultiplied: out.premultiplied });
+    o.set({ u_input: 0, u_crop: [crop.x, crop.y], u_dither: options.dither ?? scene.dither ?? true, u_premultiplied: out.premultiplied });
     draw(out.framebuffer, crop.width, crop.height);
   }
 
